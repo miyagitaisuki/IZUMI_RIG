@@ -1,0 +1,23 @@
+[package]
+name = "izumi-studio-adapter"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.87"
+license = "MIT"
+description = "Static p2l-runtime (MIT) adapter and deterministic RGBA8 frame renderer for IZUMI_STUDIO_RUST (RT-07)."
+
+[dependencies]
+izumi-avatar-core = { path = "../izumi-avatar-core" }
+p2l-runtime = { git = "https://github.com/tsunehimatoi/psd2live", rev = "f4aa42b50410b4cbfdc87729c111cf15c03b5a82", default-features = false }
+sha2 = "0.10"
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[lints.clippy]
+correctness = { level = "deny", priority = -1 }
+suspicious = { level = "warn", priority = -1 }
+style = { level = "warn", priority = -1 }
+complexity = { level = "warn", priority = -1 }
+perf = { level = "warn", priority = -1 }
+unwrap_used = "warn"
