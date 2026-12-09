@@ -1,7 +1,7 @@
 [workspace]
 resolver = "2"
-members = [".", "crates/izumi-avatar-core"]
-default-members = [".", "crates/izumi-avatar-core"]
+members = [".", "crates/izumi-avatar-core", "crates/izumi-studio-adapter"]
+default-members = [".", "crates/izumi-avatar-core", "crates/izumi-studio-adapter"]
 
 [package]
 name = "izumi-peel-pack"
