@@ -1,3 +1,8 @@
+[workspace]
+resolver = "2"
+members = [".", "crates/izumi-avatar-core"]
+default-members = [".", "crates/izumi-avatar-core"]
+
 [package]
 name = "izumi-peel-pack"
 version = "0.1.0"
