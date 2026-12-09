@@ -121,7 +121,7 @@ mod tests {
     #[test]
     fn rt02_rejects_empty_transparent_layer() {
         let mut img = RgbaImage::from_pixel(32, 32, Rgba([255, 255, 255, 5]));
-        let err = strip_alpha_noise_and_crop(&mut img).unwrap_err();
+        let err = strip_alpha_noise_and_crop(&mut img).expect_err("expected Err");
         assert!(matches!(err, PackError::EmptyLayerPixels));
     }
 }

@@ -251,7 +251,8 @@ mod tests {
                 sample_layer("BACK_HAIR", None, "parts/back_hair.png"),
             ],
         };
-        let err = validate_manifest_and_assets(&manifest, Path::new("."), false).unwrap_err();
+        let err = validate_manifest_and_assets(&manifest, Path::new("."), false)
+            .expect_err("expected Err");
         assert!(matches!(err, PackError::ManifestValidation(_)));
     }
 

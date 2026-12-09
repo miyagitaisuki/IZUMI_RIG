@@ -54,7 +54,9 @@ pub fn validate_payload_json(payload: &Value) -> Result<(), PackError> {
         }
         if let Some(tl) = obj.get("thinking_level").and_then(Value::as_str) {
             if tl.eq_ignore_ascii_case("low") {
-                return Err(PackError::ForbiddenPayloadKey("thinking_level: low".to_owned()));
+                return Err(PackError::ForbiddenPayloadKey(
+                    "thinking_level: low".to_owned(),
+                ));
             }
         }
         for val in obj.values() {
@@ -115,8 +117,8 @@ pub fn build_hard_mask_payload(
     prompt: &str,
     thinking_level: ThinkingLevel,
 ) -> Result<Value, PackError> {
-    let base_img = image::load_from_memory_with_format(base_png_bytes, ImageFormat::Png)?
-        .to_rgba8();
+    let base_img =
+        image::load_from_memory_with_format(base_png_bytes, ImageFormat::Png)?.to_rgba8();
     let (base_w, base_h) = base_img.dimensions();
     if !(512..=2048).contains(&base_w) || !(512..=2048).contains(&base_h) {
         return Err(PackError::InvalidBaseDimensions {
@@ -126,16 +128,12 @@ pub fn build_hard_mask_payload(
     }
     for (x, y, px) in base_img.enumerate_pixels() {
         if px[3] != 255 {
-            return Err(PackError::BaseImageNotOpaque {
-                x,
-                y,
-                alpha: px[3],
-            });
+            return Err(PackError::BaseImageNotOpaque { x, y, alpha: px[3] });
         }
     }
 
-    let mask_img = image::load_from_memory_with_format(mask_png_bytes, ImageFormat::Png)?
-        .to_luma8();
+    let mask_img =
+        image::load_from_memory_with_format(mask_png_bytes, ImageFormat::Png)?.to_luma8();
     let (mask_w, mask_h) = mask_img.dimensions();
     if mask_w != base_w || mask_h != base_h {
         return Err(PackError::MaskDimensionMismatch {
@@ -314,8 +312,9 @@ mod tests {
     #[test]
     fn rt01_rejects_transparent_peel_background() {
         let png = solid_png(512, 512, 255);
-        let err = build_layer_peel_payload(&png, "peel hair", None, ThinkingLevel::High, "transparent")
-            .unwrap_err();
+        let err =
+            build_layer_peel_payload(&png, "peel hair", None, ThinkingLevel::High, "transparent")
+                .expect_err("expected Err");
         assert!(matches!(err, PackError::InvalidPeelBackground(_)));
     }
 
@@ -323,18 +322,21 @@ mod tests {
     fn rt01_hard_mask_requires_opaque_base_and_matching_mask() {
         let transparent_base = solid_png(512, 512, 0);
         let mask = mask_png(512, 512, true);
-        let err = build_hard_mask_payload(&transparent_base, &mask, None, "hand", ThinkingLevel::High)
-            .unwrap_err();
+        let err =
+            build_hard_mask_payload(&transparent_base, &mask, None, "hand", ThinkingLevel::High)
+                .expect_err("expected Err");
         assert!(matches!(err, PackError::BaseImageNotOpaque { .. }));
 
         let opaque_base = solid_png(512, 512, 255);
         let wrong_mask = mask_png(256, 256, true);
-        let err = build_hard_mask_payload(&opaque_base, &wrong_mask, None, "hand", ThinkingLevel::High)
-            .unwrap_err();
+        let err =
+            build_hard_mask_payload(&opaque_base, &wrong_mask, None, "hand", ThinkingLevel::High)
+                .expect_err("expected Err");
         assert!(matches!(err, PackError::MaskDimensionMismatch { .. }));
 
-        let payload = build_hard_mask_payload(&opaque_base, &mask, None, "hand", ThinkingLevel::High)
-            .expect("valid hard mask payload");
+        let payload =
+            build_hard_mask_payload(&opaque_base, &mask, None, "hand", ThinkingLevel::High)
+                .expect("valid hard mask payload");
         assert_eq!(payload["model"], MODEL_ID);
     }
 }
