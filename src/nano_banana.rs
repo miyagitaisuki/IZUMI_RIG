@@ -1,0 +1,340 @@
+use crate::error::PackError;
+use base64::engine::general_purpose::STANDARD as BASE64;
+use base64::Engine;
+use image::{GrayImage, ImageFormat, RgbaImage};
+use reqwest::blocking::Client;
+use serde::{Deserialize, Serialize};
+use serde_json::{json, Value};
+use std::fs;
+use std::path::Path;
+use std::time::Duration;
+
+pub const INTERACTIONS_ENDPOINT: &str =
+    "https://generativelanguage.googleapis.com/v1beta/interactions";
+pub const API_REVISION: &str = "2026-05-20";
+pub const MODEL_ID: &str = "gemini-nano-banana-3";
+pub const MIN_TIMEOUT_SECS: u64 = 300;
+
+const FORBIDDEN_KEYS: &[&str] = &[
+    "temperature",
+    "topP",
+    "topK",
+    "seed",
+    "logprobs",
+    "responseLogprobs",
+    "max_output_tokens",
+];
+
+/// Supported `thinking_level` values for `gemini-nano-banana-3` (`low` is forbidden).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ThinkingLevel {
+    Minimal,
+    Medium,
+    High,
+}
+
+impl ThinkingLevel {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Minimal => "minimal",
+            Self::Medium => "medium",
+            Self::High => "high",
+        }
+    }
+}
+
+/// Validates a JSON payload recursively against Nano Banana 3 HTTP 400 constraints (RT-01).
+pub fn validate_payload_json(payload: &Value) -> Result<(), PackError> {
+    if let Some(obj) = payload.as_object() {
+        for key in FORBIDDEN_KEYS {
+            if obj.contains_key(*key) {
+                return Err(PackError::ForbiddenPayloadKey((*key).to_owned()));
+            }
+        }
+        if let Some(tl) = obj.get("thinking_level").and_then(Value::as_str) {
+            if tl.eq_ignore_ascii_case("low") {
+                return Err(PackError::ForbiddenPayloadKey("thinking_level: low".to_owned()));
+            }
+        }
+        for val in obj.values() {
+            validate_payload_json(val)?;
+        }
+    } else if let Some(arr) = payload.as_array() {
+        for item in arr {
+            validate_payload_json(item)?;
+        }
+    }
+    Ok(())
+}
+
+/// Builds a validated Iterative Layer Peel payload for `POST /v1beta/interactions`.
+pub fn build_layer_peel_payload(
+    image_png_bytes: &[u8],
+    prompt: &str,
+    previous_interaction_id: Option<&str>,
+    thinking_level: ThinkingLevel,
+    background: &str,
+) -> Result<Value, PackError> {
+    if background.eq_ignore_ascii_case("transparent") {
+        return Err(PackError::InvalidPeelBackground(background.to_owned()));
+    }
+
+    let encoded = BASE64.encode(image_png_bytes);
+    let mut payload = json!({
+        "model": MODEL_ID,
+        "input": [
+            { "type": "text", "text": prompt },
+            { "type": "image", "data": encoded, "mime_type": "image/png" }
+        ],
+        "generation_config": {
+            "thinking_level": thinking_level.as_str(),
+            "response_modalities": ["IMAGE"],
+            "response_format": {
+                "mime_type": "image/png",
+                "background": background
+            }
+        }
+    });
+
+    if let Some(prev_id) = previous_interaction_id {
+        if let Some(obj) = payload.as_object_mut() {
+            obj.insert("previous_interaction_id".to_owned(), json!(prev_id));
+        }
+    }
+
+    validate_payload_json(&payload)?;
+    Ok(payload)
+}
+
+/// Validates opaque `base_image` + lossless `mask` invariants and builds Hard Mask payload (RT-01).
+pub fn build_hard_mask_payload(
+    base_png_bytes: &[u8],
+    mask_png_bytes: &[u8],
+    hand_rest_ref_png: Option<&[u8]>,
+    prompt: &str,
+    thinking_level: ThinkingLevel,
+) -> Result<Value, PackError> {
+    let base_img = image::load_from_memory_with_format(base_png_bytes, ImageFormat::Png)?
+        .to_rgba8();
+    let (base_w, base_h) = base_img.dimensions();
+    if !(512..=2048).contains(&base_w) || !(512..=2048).contains(&base_h) {
+        return Err(PackError::InvalidBaseDimensions {
+            width: base_w,
+            height: base_h,
+        });
+    }
+    for (x, y, px) in base_img.enumerate_pixels() {
+        if px[3] != 255 {
+            return Err(PackError::BaseImageNotOpaque {
+                x,
+                y,
+                alpha: px[3],
+            });
+        }
+    }
+
+    let mask_img = image::load_from_memory_with_format(mask_png_bytes, ImageFormat::Png)?
+        .to_luma8();
+    let (mask_w, mask_h) = mask_img.dimensions();
+    if mask_w != base_w || mask_h != base_h {
+        return Err(PackError::MaskDimensionMismatch {
+            base_w,
+            base_h,
+            mask_w,
+            mask_h,
+        });
+    }
+    if !mask_img.pixels().any(|p| p[0] > 127) {
+        return Err(PackError::EmptyMask);
+    }
+
+    let mut inputs = vec![
+        json!({ "type": "text", "text": prompt }),
+        json!({
+            "type": "image",
+            "data": BASE64.encode(base_png_bytes),
+            "mime_type": "image/png",
+            "annotations": [{ "type": "image_metadata", "reference_type": "base_image" }]
+        }),
+        json!({
+            "type": "image",
+            "data": BASE64.encode(mask_png_bytes),
+            "mime_type": "image/png",
+            "annotations": [{ "type": "image_metadata", "reference_type": "mask" }]
+        }),
+    ];
+    if let Some(ref_bytes) = hand_rest_ref_png {
+        inputs.push(json!({
+            "type": "image",
+            "data": BASE64.encode(ref_bytes),
+            "mime_type": "image/png"
+        }));
+    }
+
+    let payload = json!({
+        "model": MODEL_ID,
+        "input": inputs,
+        "generation_config": {
+            "thinking_level": thinking_level.as_str(),
+            "response_modalities": ["IMAGE"],
+            "response_format": { "mime_type": "image/png" }
+        }
+    });
+    validate_payload_json(&payload)?;
+    Ok(payload)
+}
+
+/// Copies original `base` pixels outside `mask` (`<= 127`) to eliminate `+-3 RGB` drift (EC-09).
+pub fn preserve_mask_seam(generated: &mut RgbaImage, base: &RgbaImage, mask: &GrayImage) {
+    let (w, h) = generated.dimensions();
+    if base.dimensions() != (w, h) || mask.dimensions() != (w, h) {
+        return;
+    }
+    for y in 0..h {
+        for x in 0..w {
+            if mask.get_pixel(x, y)[0] <= 127 {
+                *generated.get_pixel_mut(x, y) = *base.get_pixel(x, y);
+            }
+        }
+    }
+}
+
+/// Blocking client for Gemini Interactions API (`gemini-nano-banana-3`).
+pub struct NanoBananaClient {
+    http: Client,
+    api_key: String,
+}
+
+impl NanoBananaClient {
+    pub fn new(api_key: impl Into<String>, timeout_secs: u64) -> Result<Self, PackError> {
+        if timeout_secs < MIN_TIMEOUT_SECS {
+            return Err(PackError::TimeoutTooLow(timeout_secs));
+        }
+        let http = Client::builder()
+            .timeout(Duration::from_secs(timeout_secs))
+            .build()?;
+        Ok(Self {
+            http,
+            api_key: api_key.into(),
+        })
+    }
+
+    /// Sends an interaction request and writes decoded PNG outputs to `out_dir`.
+    pub fn run_and_save(&self, payload: &Value, out_dir: &Path) -> Result<String, PackError> {
+        validate_payload_json(payload)?;
+        let resp = self
+            .http
+            .post(INTERACTIONS_ENDPOINT)
+            .header("x-goog-api-key", &self.api_key)
+            .header("Api-Revision", API_REVISION)
+            .json(payload)
+            .send()?;
+
+        let status = resp.status().as_u16();
+        let body_text = resp.text()?;
+        if !(200..300).contains(&status) {
+            return Err(PackError::ApiStatus {
+                status,
+                body: body_text,
+            });
+        }
+
+        let parsed: Value = serde_json::from_str(&body_text)?;
+        fs::create_dir_all(out_dir).map_err(|source| PackError::Io {
+            path: out_dir.to_path_buf(),
+            source,
+        })?;
+
+        let interaction_id = parsed
+            .get("id")
+            .and_then(Value::as_str)
+            .unwrap_or("")
+            .to_owned();
+
+        let mut layer_idx = 0usize;
+        if let Some(outputs) = parsed.get("outputs").and_then(Value::as_array) {
+            for item in outputs {
+                if let Some(b64) = item.get("data").and_then(Value::as_str) {
+                    if let Ok(bytes) = BASE64.decode(b64) {
+                        let out_path = out_dir.join(format!("layer_{layer_idx:02}.png"));
+                        fs::write(&out_path, bytes).map_err(|source| PackError::Io {
+                            path: out_path,
+                            source,
+                        })?;
+                        layer_idx += 1;
+                    }
+                }
+            }
+        }
+        Ok(interaction_id)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::alpha::encode_png_rgba;
+    use image::{DynamicImage, Luma, Rgba};
+    use std::io::Cursor;
+
+    fn solid_png(w: u32, h: u32, alpha: u8) -> Vec<u8> {
+        let img = RgbaImage::from_pixel(w, h, Rgba([200, 180, 170, alpha]));
+        encode_png_rgba(&img).expect("encode png")
+    }
+
+    fn mask_png(w: u32, h: u32, white_pixel: bool) -> Vec<u8> {
+        let mut img = GrayImage::from_pixel(w, h, Luma([0]));
+        if white_pixel {
+            img.put_pixel(10, 10, Luma([255]));
+        }
+        let mut out = Vec::new();
+        let mut cursor = Cursor::new(&mut out);
+        DynamicImage::ImageLuma8(img)
+            .write_to(&mut cursor, ImageFormat::Png)
+            .expect("encode mask");
+        out
+    }
+
+    #[test]
+    fn rt01_rejects_forbidden_keys_and_low_thinking() {
+        let bad = json!({ "model": MODEL_ID, "seed": 42 });
+        assert!(matches!(
+            validate_payload_json(&bad),
+            Err(PackError::ForbiddenPayloadKey(_))
+        ));
+
+        let bad_low = json!({ "generation_config": { "thinking_level": "low" } });
+        assert!(matches!(
+            validate_payload_json(&bad_low),
+            Err(PackError::ForbiddenPayloadKey(_))
+        ));
+    }
+
+    #[test]
+    fn rt01_rejects_transparent_peel_background() {
+        let png = solid_png(512, 512, 255);
+        let err = build_layer_peel_payload(&png, "peel hair", None, ThinkingLevel::High, "transparent")
+            .unwrap_err();
+        assert!(matches!(err, PackError::InvalidPeelBackground(_)));
+    }
+
+    #[test]
+    fn rt01_hard_mask_requires_opaque_base_and_matching_mask() {
+        let transparent_base = solid_png(512, 512, 0);
+        let mask = mask_png(512, 512, true);
+        let err = build_hard_mask_payload(&transparent_base, &mask, None, "hand", ThinkingLevel::High)
+            .unwrap_err();
+        assert!(matches!(err, PackError::BaseImageNotOpaque { .. }));
+
+        let opaque_base = solid_png(512, 512, 255);
+        let wrong_mask = mask_png(256, 256, true);
+        let err = build_hard_mask_payload(&opaque_base, &wrong_mask, None, "hand", ThinkingLevel::High)
+            .unwrap_err();
+        assert!(matches!(err, PackError::MaskDimensionMismatch { .. }));
+
+        let payload = build_hard_mask_payload(&opaque_base, &mask, None, "hand", ThinkingLevel::High)
+            .expect("valid hard mask payload");
+        assert_eq!(payload["model"], MODEL_ID);
+    }
+}
