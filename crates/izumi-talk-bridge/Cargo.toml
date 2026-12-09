@@ -1,0 +1,23 @@
+[package]
+name = "izumi-talk-bridge"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.80"
+license = "MIT"
+description = "Lock-free audio tap, 30Hz IPC channel DTO, Barge-In fade, and RAM/WebGL guards for IZUMI_TALK_RUST."
+
+[dependencies]
+izumi-avatar-core = { path = "../izumi-avatar-core" }
+rtrb = "0.3"
+serde = { version = "1", features = ["derive"] }
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[lints.clippy]
+correctness = { level = "deny", priority = -1 }
+suspicious = { level = "warn", priority = -1 }
+style = { level = "warn", priority = -1 }
+complexity = { level = "warn", priority = -1 }
+perf = { level = "warn", priority = -1 }
+unwrap_used = "warn"
