@@ -2,6 +2,7 @@
 
 use anyhow::{Context, Result};
 use clap::{Parser, Subcommand};
+use image::ImageFormat;
 use izumi_peel_pack::alpha::{
     decode_straight_rgba_srgb, encode_png_rgba, strip_alpha_noise_and_crop,
     verify_no_stray_low_alpha,
@@ -14,12 +15,15 @@ use izumi_peel_pack::nano_banana::{
     build_hard_mask_payload, build_layer_peel_payload, preserve_mask_seam, NanoBananaClient,
     ThinkingLevel, MIN_TIMEOUT_SECS,
 };
-use image::ImageFormat;
 use std::fs;
 use std::path::{Path, PathBuf};
 
 #[derive(Parser)]
-#[command(name = "izumi-peel-pack", version, about = "PR 1: Nano Banana 3 & psd2live-layout CLI")]
+#[command(
+    name = "izumi-peel-pack",
+    version,
+    about = "PR 1: Nano Banana 3 & psd2live-layout CLI"
+)]
 struct Cli {
     #[command(subcommand)]
     command: Command,
@@ -299,6 +303,10 @@ fn pack_directory(
     validate_raw_manifest_json(&json_text)?;
     validate_manifest_and_assets(&manifest, out_dir, true)?;
     fs::write(out_dir.join("layout.json"), json_text)?;
-    println!("packed {} layers into {}", manifest.layers.len(), out_dir.display());
+    println!(
+        "packed {} layers into {}",
+        manifest.layers.len(),
+        out_dir.display()
+    );
     Ok(())
 }

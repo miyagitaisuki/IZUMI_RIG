@@ -1,5 +1,4 @@
 /target
-Cargo.lock
 .env
 peel_pass_*/
 *.p2lrt
