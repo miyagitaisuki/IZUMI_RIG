@@ -1,21 +1,47 @@
-# izumi-peel-pack (PR 1)
+# IZUMI_RIG
 
-Offline Rust CLI for preparing `psd2live-layout` v1 manifests from `gemini-nano-banana-3`
-or `See-Through` PNG layers (per `QUY-CHUAN-RIG-25D-CHIMERA.md` v1.4).
+Rust-first 2.5D auto-rigging, lip-sync, and AI performance runtime for **Izumi**, **Hana**, and **Fumi** (`QUY-CHUAN-RIG-25D-CHIMERA.md` v1.4), shared by `IZUMI_TALK_RUST` (live Tauri/WebView2) and `IZUMI_STUDIO_RUST` (deterministic Remotion offline render).
 
-## Pre-flight Billing Checklist (Google AI Pro $10/month)
+## Workspace Crates
+
+| Crate | Purpose | Coverage |
+|---|---|---|
+| `izumi-peel-pack` (root) | Offline Nano Banana 3 / See-Through layer packer (`alpha < 16` strip, sRGB/RGBA, `psd2live-layout` v1) | `RT-01..RT-03`, `EC-01..EC-04`, `EC-09`, `EC-13` |
+| `crates/izumi-avatar-core` | 4-layer mixer (`P2L_BREATH` off, `P2L_LIP_SYNC` on), `E01..E10`, `HandPose`, Goertzel PCM lip-sync, `PerformanceDirector` | `RT-04..RT-06`, `RT-09`, `EC-05..EC-08`, `EC-12` |
+| `crates/izumi-studio-adapter` | Pure-Rust `p2l-runtime` (MIT) backend & deterministic Remotion RGBA8 sequence renderer | `RT-07`, `EC-04` |
+| `crates/izumi-talk-bridge` | Lock-free `rtrb` + `AtomicU32` `rodio` audio tap, `3-5 ms` Barge-In fade, 30 Hz `tauri::ipc::Channel` DTO (`40-60 ms` comp), RAM/WebGL2 guards, `ui/p2l_bridge.js` | `RT-06`, `RT-08`, `EC-10`, `EC-11` |
+
+## License Boundaries
+
+- **Runtime (MIT):** `p2l-runtime` (`tsunehimatoi/psd2live`) and all crates in this repository are MIT-licensed and safe to embed statically in `IZUMI_TALK_RUST` and `IZUMI_STUDIO_RUST`.
+- **Offline Authoring Only:** `PSD2Live Editor >= v3.9.1` (**GPL-3.0**) and `shitagaki-lab/see-through` (**Apache-2.0**) are used strictly offline to author `.p2lrt` v2 assets.
+
+## Local Verification (CI Parity)
+
+```powershell
+cargo fmt --all -- --check
+cargo clippy --locked --all-targets -- -D warnings
+cargo test --locked --all-targets
+cargo build --locked --release
+cargo deny check
+```
+
+## `izumi-peel-pack` Pre-flight Billing Checklist (Google AI Pro `$10/month`)
 
 1. Sign in to Google AI Studio with the `@gmail.com` holding Google AI Pro.
 2. Claim the `$10/month` Gemini API credits.
 3. Link Cloud Billing and prepay the minimum threshold (`$5`+) to unlock Paid API Key.
-4. Set `GEMINI_API_KEY` in your shell before running `peel` or `hard-mask`.
-
-## Commands
+4. Set `GEMINI_API_KEY` before running `peel` or `hard-mask`:
 
 ```powershell
-# Run automated regression tests (RT-01, RT-02, RT-03)
-cargo test
-
 # Pack existing PNG layers (strips alpha < 16, crops bbox, validates layout.json)
 cargo run -- pack --name izumi_adult --input-dir ./raw_layers --out-dir ./izumi_adult_ssot
+```
+
+## `RT-08` Windows 11 10-Cycle RAM Budget Check
+
+Run on Windows 11 while cycling `Izumi -> Hana -> Fumi` in `IZUMI_TALK_RUST` (verifies working-set growth from cycle 2 to peak `cycles[3..10] < 50 MB` and total system RAM `<= 15.2 GB`):
+
+```powershell
+pwsh -File scripts/measure_rt08_ram.ps1 -ProcessName izumi-talk -IncludeWebView2
 ```
