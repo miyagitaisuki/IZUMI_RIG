@@ -39,6 +39,24 @@ pub enum PackError {
     #[error("manifest validation failed: {0}")]
     ManifestValidation(String),
 
+    #[error("two input layers map to the same name `{stem}` after sanitizing (`{path}`)")]
+    DuplicateLayerName { stem: String, path: PathBuf },
+
+    #[error("api response contained no decodable image output")]
+    ApiNoOutput,
+
+    #[error("api response output #{index} has invalid base64 image data: {reason}")]
+    ApiBadImageData { index: usize, reason: String },
+
+    #[error("api response is missing a non-empty interaction `id`")]
+    ApiMissingInteractionId,
+
+    #[error("environment variable `{0}` is not set (API keys are read from the environment only)")]
+    MissingApiKey(String),
+
+    #[error("mask dimensions differ from generated image `{path}`")]
+    SeamDimensionMismatch { path: PathBuf },
+
     #[error("api request failed with status {status}: {body}")]
     ApiStatus { status: u16, body: String },
 

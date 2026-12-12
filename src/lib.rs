@@ -7,3 +7,4 @@ pub mod alpha;
 pub mod error;
 pub mod manifest;
 pub mod nano_banana;
+pub mod pack;
