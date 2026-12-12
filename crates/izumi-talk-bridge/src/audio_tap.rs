@@ -14,6 +14,8 @@ pub const MAX_BARGE_IN_FADE_MS: f32 = 5.0;
 pub struct LockFreeAudioTelemetry {
     rms_bits: Arc<AtomicU32>,
     barge_in_epoch: Arc<AtomicU64>,
+    utterance_epoch: Arc<AtomicU64>,
+    playing: Arc<AtomicBool>,
     ipc_barge_in_pending: Arc<AtomicBool>,
     underrun_count: Arc<AtomicU64>,
     dropped_samples: Arc<AtomicU64>,
@@ -30,6 +32,8 @@ impl LockFreeAudioTelemetry {
         Self {
             rms_bits: Arc::new(AtomicU32::new(0.0_f32.to_bits())),
             barge_in_epoch: Arc::new(AtomicU64::new(0)),
+            utterance_epoch: Arc::new(AtomicU64::new(0)),
+            playing: Arc::new(AtomicBool::new(false)),
             ipc_barge_in_pending: Arc::new(AtomicBool::new(false)),
             underrun_count: Arc::new(AtomicU64::new(0)),
             dropped_samples: Arc::new(AtomicU64::new(0)),
@@ -59,6 +63,26 @@ impl LockFreeAudioTelemetry {
     /// Returns the monotonic Barge-In epoch observed by the audio thread.
     pub fn barge_in_epoch(&self) -> u64 {
         self.barge_in_epoch.load(Ordering::Acquire)
+    }
+
+    /// Announces a new utterance. Lifts the post-Barge-In mute on the audio thread without
+    /// requiring the previous source to reach EOF, and supersedes any not-yet-applied Barge-In.
+    pub fn begin_utterance(&self) {
+        self.utterance_epoch.fetch_add(1, Ordering::AcqRel);
+    }
+
+    fn utterance_epoch(&self) -> u64 {
+        self.utterance_epoch.load(Ordering::Acquire)
+    }
+
+    fn set_playing(&self, playing: bool) {
+        self.playing.store(playing, Ordering::Release);
+    }
+
+    /// `true` while the audio thread is producing samples for an utterance (between the first
+    /// sample and `on_eof`). Used to tell an underrun from ordinary silence.
+    pub fn is_playing(&self) -> bool {
+        self.playing.load(Ordering::Acquire)
     }
 
     /// Consumes the pending IPC Barge-In flag without disturbing the audio-thread epoch.
@@ -91,6 +115,7 @@ pub struct AudioTapProducer {
     rms_alpha: f32,
     rms_sq_ema: f32,
     seen_barge_in_epoch: u64,
+    seen_utterance_epoch: u64,
     fade_samples_total: u32,
     fade_samples_remaining: u32,
     fade_active: bool,
@@ -105,6 +130,14 @@ impl AudioTapProducer {
         } else {
             0.0
         };
+
+        self.telemetry.set_playing(true);
+
+        let utterance = self.telemetry.utterance_epoch();
+        if utterance != self.seen_utterance_epoch {
+            self.seen_utterance_epoch = utterance;
+            self.reset_for_new_utterance();
+        }
 
         let current_epoch = self.telemetry.barge_in_epoch();
         if current_epoch != self.seen_barge_in_epoch {
@@ -166,6 +199,11 @@ impl AudioTapProducer {
 
     /// Resets fade/mute state for a new utterance and zeroes RMS on EOF.
     pub fn on_eof(&mut self) {
+        self.reset_for_new_utterance();
+        self.telemetry.set_playing(false);
+    }
+
+    fn reset_for_new_utterance(&mut self) {
         self.fade_active = false;
         self.muted_until_reset = false;
         self.fade_samples_remaining = 0;
@@ -187,6 +225,10 @@ impl AudioTapConsumer {
     pub fn drain_latest_window(&mut self, max_window_samples: usize) -> &[f32] {
         self.scratch.clear();
         let avail = self.ring.slots();
+        if avail == 0 && self.telemetry.is_playing() {
+            // The audio thread is mid-utterance but delivered nothing since the last tick.
+            self.telemetry.record_underrun();
+        }
         if avail > 0 {
             if let Ok(chunk) = self.ring.read_chunk(avail) {
                 let (first, second) = chunk.as_slices();
@@ -201,6 +243,16 @@ impl AudioTapConsumer {
             self.scratch.drain(0..excess);
         }
         &self.scratch
+    }
+
+    /// Drops everything queued (used on Barge-In). Never counts as an underrun.
+    pub fn discard_pending(&mut self) {
+        let avail = self.ring.slots();
+        if avail > 0 {
+            if let Ok(chunk) = self.ring.read_chunk(avail) {
+                chunk.commit_all();
+            }
+        }
     }
 
     pub fn telemetry(&self) -> &LockFreeAudioTelemetry {
@@ -225,6 +277,7 @@ pub fn create_audio_tap_pair(
         rms_alpha,
         rms_sq_ema: 0.0,
         seen_barge_in_epoch: 0,
+        seen_utterance_epoch: 0,
         fade_samples_total: 1,
         fade_samples_remaining: 0,
         fade_active: false,
@@ -284,5 +337,56 @@ mod tests {
         tx.on_eof();
         let resumed = tx.process_sample(0.5);
         assert!((resumed - 0.5).abs() < 1e-6);
+    }
+
+    #[test]
+    fn begin_utterance_unmutes_after_barge_in_without_eof() {
+        let (mut tx, _rx, tel) = create_audio_tap_pair(24_000, 512);
+        for _ in 0..10 {
+            tx.process_sample(0.5);
+        }
+        tel.request_barge_in();
+        let mut last = 1.0_f32;
+        for _ in 0..120 {
+            last = tx.process_sample(0.5);
+        }
+        assert!(last.abs() < f32::EPSILON, "muted after barge-in");
+
+        tel.begin_utterance();
+        let resumed = tx.process_sample(0.5);
+        assert!(
+            (resumed - 0.5).abs() < 1e-6,
+            "new utterance must be audible"
+        );
+        // A Barge-In requested *before* begin_utterance must not mute the new utterance.
+        tel.request_barge_in();
+        tel.begin_utterance();
+        assert!((tx.process_sample(0.5) - 0.5).abs() < 1e-6);
+        // A Barge-In after it still works.
+        tel.request_barge_in();
+        let mut end = 1.0_f32;
+        for _ in 0..120 {
+            end = tx.process_sample(0.5);
+        }
+        assert!(end.abs() < f32::EPSILON);
+    }
+
+    #[test]
+    fn underrun_counts_only_when_playing_and_ring_is_empty() {
+        let (mut tx, mut rx, tel) = create_audio_tap_pair(24_000, 64);
+        // Idle: empty ring is silence, not an underrun.
+        let _ = rx.drain_latest_window(8);
+        assert_eq!(tel.underrun_count(), 0);
+
+        tx.process_sample(0.1);
+        assert_eq!(rx.drain_latest_window(8).len(), 1);
+        assert_eq!(tel.underrun_count(), 0);
+        // Mid-utterance, producer delivered nothing since last drain -> underrun.
+        let _ = rx.drain_latest_window(8);
+        assert_eq!(tel.underrun_count(), 1);
+
+        tx.on_eof();
+        let _ = rx.drain_latest_window(8);
+        assert_eq!(tel.underrun_count(), 1);
     }
 }

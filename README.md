@@ -24,6 +24,7 @@ cargo clippy --locked --all-targets -- -D warnings
 cargo test --locked --all-targets
 cargo build --locked --release
 cargo deny check
+node --test crates/izumi-talk-bridge/ui/p2l_bridge.test.mjs   # Node >= 22
 ```
 
 ## `izumi-peel-pack` Pre-flight Billing Checklist (Google AI Pro `$10/month`)

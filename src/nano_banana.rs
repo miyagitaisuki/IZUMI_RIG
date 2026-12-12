@@ -14,6 +14,34 @@ pub const INTERACTIONS_ENDPOINT: &str =
 pub const API_REVISION: &str = "2026-05-20";
 pub const MODEL_ID: &str = "gemini-nano-banana-3";
 pub const MIN_TIMEOUT_SECS: u64 = 300;
+/// Total attempts (first try + retries) for transient failures.
+pub const MAX_ATTEMPTS: u32 = 3;
+const BASE_BACKOFF: Duration = Duration::from_secs(2);
+const MAX_BACKOFF: Duration = Duration::from_secs(60);
+
+/// HTTP statuses worth retrying: rate limit and transient server errors.
+pub fn is_retryable_status(status: u16) -> bool {
+    matches!(status, 429 | 500 | 502 | 503 | 504)
+}
+
+/// Delay before retry number `attempt` (1-based). Exponential (2s, 4s, ...) with up to
+/// 25% extra `jitter_permille` (0..=1000); a server `Retry-After` wins if longer. Capped at 60s.
+pub fn retry_delay(attempt: u32, retry_after: Option<Duration>, jitter_permille: u32) -> Duration {
+    let exp = BASE_BACKOFF.saturating_mul(1u32 << attempt.saturating_sub(1).min(5));
+    let jitter = exp.mul_f64(0.25 * f64::from(jitter_permille.min(1000)) / 1000.0);
+    let own = exp + jitter;
+    retry_after.map_or(own, |ra| own.max(ra)).min(MAX_BACKOFF)
+}
+
+fn parse_retry_after(value: &str) -> Option<Duration> {
+    value.trim().parse::<u64>().ok().map(Duration::from_secs)
+}
+
+fn jitter_permille() -> u32 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.subsec_nanos() % 1001)
+}
 
 const FORBIDDEN_KEYS: &[&str] = &[
     "temperature",
@@ -228,23 +256,56 @@ impl NanoBananaClient {
         out_dir: &Path,
     ) -> Result<SavedInteraction, PackError> {
         validate_payload_json(payload)?;
-        let resp = self
-            .http
-            .post(INTERACTIONS_ENDPOINT)
-            .header("x-goog-api-key", &self.api_key)
-            .header("Api-Revision", API_REVISION)
-            .json(payload)
-            .send()?;
-
-        let status = resp.status().as_u16();
-        let body_text = resp.text()?;
-        if !(200..300).contains(&status) {
-            return Err(PackError::ApiStatus {
-                status,
-                body: body_text,
-            });
-        }
+        let body_text = self.post_with_retry(payload)?;
         save_interaction_response(&body_text, out_dir)
+    }
+}
+
+impl NanoBananaClient {
+    /// POSTs the payload, retrying 429/5xx and connection failures up to `MAX_ATTEMPTS`.
+    /// Read timeouts are *not* retried: the request may already have been processed (and billed).
+    fn post_with_retry(&self, payload: &Value) -> Result<String, PackError> {
+        let mut attempt = 1;
+        loop {
+            let sent = self
+                .http
+                .post(INTERACTIONS_ENDPOINT)
+                .header("x-goog-api-key", &self.api_key)
+                .header("Api-Revision", API_REVISION)
+                .json(payload)
+                .send();
+            let (retry_after, err) = match sent {
+                Ok(resp) => {
+                    let status = resp.status().as_u16();
+                    let retry_after = resp
+                        .headers()
+                        .get(reqwest::header::RETRY_AFTER)
+                        .and_then(|v| v.to_str().ok())
+                        .and_then(parse_retry_after);
+                    let body = resp.text()?;
+                    if (200..300).contains(&status) {
+                        return Ok(body);
+                    }
+                    (retry_after, PackError::ApiStatus { status, body })
+                }
+                Err(e) if e.is_connect() => (None, PackError::Http(e)),
+                Err(e) => return Err(e.into()),
+            };
+            let retryable = match &err {
+                PackError::ApiStatus { status, .. } => is_retryable_status(*status),
+                _ => true,
+            };
+            if !retryable || attempt >= MAX_ATTEMPTS {
+                return Err(err);
+            }
+            let delay = retry_delay(attempt, retry_after, jitter_permille());
+            eprintln!(
+                "warning: attempt {attempt}/{MAX_ATTEMPTS} failed ({err}); retrying in {}s",
+                delay.as_secs()
+            );
+            std::thread::sleep(delay);
+            attempt += 1;
+        }
     }
 }
 
@@ -369,6 +430,31 @@ mod tests {
             build_hard_mask_payload(&opaque_base, &mask, None, "hand", ThinkingLevel::High)
                 .expect("valid hard mask payload");
         assert_eq!(payload["model"], MODEL_ID);
+    }
+
+    #[test]
+    fn retry_policy_statuses_and_backoff() {
+        for ok in [429, 500, 502, 503, 504] {
+            assert!(is_retryable_status(ok));
+        }
+        for no in [200, 400, 401, 403, 404] {
+            assert!(!is_retryable_status(no));
+        }
+        assert_eq!(retry_delay(1, None, 0), Duration::from_secs(2));
+        assert_eq!(retry_delay(2, None, 0), Duration::from_secs(4));
+        assert_eq!(retry_delay(1, None, 1000), Duration::from_millis(2500));
+        // Server Retry-After wins when longer, and everything is capped at 60s.
+        assert_eq!(
+            retry_delay(1, Some(Duration::from_secs(10)), 0),
+            Duration::from_secs(10)
+        );
+        assert_eq!(
+            retry_delay(1, Some(Duration::from_secs(900)), 0),
+            Duration::from_secs(60)
+        );
+        assert_eq!(retry_delay(30, None, 1000), Duration::from_secs(60));
+        assert_eq!(parse_retry_after(" 7 "), Some(Duration::from_secs(7)));
+        assert_eq!(parse_retry_after("Wed, 21 Oct 2026 07:28:00 GMT"), None);
     }
 
     fn scratch(tag: &str) -> PathBuf {

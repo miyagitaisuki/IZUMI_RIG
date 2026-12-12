@@ -247,8 +247,7 @@ impl<B: RigBackend> TalkSession<B> {
             self.telemetry.request_barge_in();
             let _ = self.telemetry.take_ipc_barge_in();
         }
-        let win = self.analyzer.window_sample_count();
-        let _ = self.audio_rx.drain_latest_window(win);
+        self.audio_rx.discard_pending();
         self.director
             .on_barge_in(&mut self.ctrl, &mut self.analyzer)?;
         sink.send_frame(self.build_packet(now_ms, LipSyncFrame::CLOSED, true))
