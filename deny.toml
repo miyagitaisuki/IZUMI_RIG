@@ -3,6 +3,13 @@ all-features = true
 
 [advisories]
 version = 2
+ignore = [
+    # ruzstd 0.8.3 decompression bomb (DoS only). Pulled in solely by the pinned `p2l-runtime`
+    # git rev, which requires ruzstd 0.8; fixed upstream in ruzstd >= 0.9.1.
+    # Accepted because `.p2lrt` assets are authored offline by us, never from untrusted input.
+    # Remove this entry when `p2l-runtime` is bumped to a rev that uses ruzstd >= 0.9.1.
+    { id = "RUSTSEC-2026-0344", reason = "DoS-only; ruzstd reached only via pinned p2l-runtime, assets are trusted/offline-authored" },
+]
 
 [licenses]
 version = 2
