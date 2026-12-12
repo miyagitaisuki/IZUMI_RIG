@@ -11,6 +11,17 @@ Rust-first 2.5D auto-rigging, lip-sync, and AI performance runtime for **Izumi**
 | `crates/izumi-studio-adapter` | Pure-Rust `p2l-runtime` (MIT) backend & deterministic Remotion RGBA8 sequence renderer | `RT-07`, `EC-04` |
 | `crates/izumi-talk-bridge` | Lock-free `rtrb` + `AtomicU32` `rodio` audio tap, `3-5 ms` Barge-In fade, 30 Hz `tauri::ipc::Channel` DTO (`40-60 ms` comp), RAM/WebGL2 guards, `ui/p2l_bridge.js` | `RT-06`, `RT-08`, `EC-10`, `EC-11` |
 
+## Lip-sync: one viseme schema, two sources
+
+Both sources fill the same `LipSyncFrame` (`viseme` = `A/I/U/E/O/Sil`, `mouth_open_y`, `mouth_form`, `viseme_confidence`):
+
+| Source | Where | How |
+|---|---|---|
+| Offline (`IZUMI_STUDIO_RUST`, podcast) | `izumi-studio-adapter::audio_query::VisemeTimeline` | Reads mora timings (`consonant`, `consonant_length`, `vowel`, `vowel_length`, `pause_mora`) from a VOICEVOX-compatible `/audio_query`; frame-exact. Pass the result as `FrameInput::lipsync`. Call `fit_to_duration(wav_secs)` to absorb engine differences. |
+| Real-time (`IZUMI_TALK_RUST`) | `izumi-avatar-core::lipsync::PcmLipSyncAnalyzer` + `vowel` | CPU-only LPC formant (F1/F2) classification of the 30 Hz PCM window, run on the 30 Hz tick (never on the audio thread). Blends over the legacy two-band estimate by confidence. Validated on synthetic vowels for F0 100-250 Hz; tune `vowel::PROTOTYPES` with real TTS output. |
+
+**AivisSpeech caveat:** its README lists `consonant_length` / `vowel_length` as unsupported (always `0.0`). `VisemeTimeline` refuses such a query with a clear error; use the real-time analyzer on the rendered WAV for AivisSpeech.
+
 ## License Boundaries
 
 - **Runtime (MIT):** `p2l-runtime` (`tsunehimatoi/psd2live`) and all crates in this repository are MIT-licensed and safe to embed statically in `IZUMI_TALK_RUST` and `IZUMI_STUDIO_RUST`.

@@ -31,6 +31,8 @@ pub struct TalkFramePacket {
     pub mouth_open_y: f32,
     pub mouth_form: f32,
     pub expression: String,
+    /// Dominant viseme: `a/i/u/e/o/sil`.
+    pub viseme: String,
     pub hand_pose: String,
     pub look_target: String,
     pub active_clips: Vec<ActiveClipState>,
@@ -213,6 +215,7 @@ impl<B: RigBackend> TalkSession<B> {
                     mouth_form: 0.0,
                     rms,
                     silence_exceeded_400ms: false,
+                    ..LipSyncFrame::CLOSED
                 }
             } else {
                 // Feed silent tick through PcmLipSyncAnalyzer so 400ms silence timer advances.
@@ -274,6 +277,7 @@ impl<B: RigBackend> TalkSession<B> {
             mouth_open_y: frame.mouth_open_y,
             mouth_form: frame.mouth_form,
             expression: expr,
+            viseme: frame.viseme.as_str().to_owned(),
             hand_pose: self.ctrl.current_hand_pose().entry_name().to_owned(),
             look_target: look.to_owned(),
             active_clips: self.ctrl.backend().active_clips(),

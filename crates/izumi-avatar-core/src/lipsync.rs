@@ -1,3 +1,6 @@
+use crate::viseme::Viseme;
+use crate::vowel::VowelEstimator;
+
 /// Noise gate threshold in dBFS (`-45 dBFS`): below this level mouth stays closed.
 pub const SILENCE_THRESHOLD_DBFS: f32 = -45.0;
 
@@ -11,6 +14,10 @@ pub struct LipSyncFrame {
     pub mouth_form: f32,
     pub rms: f32,
     pub silence_exceeded_400ms: bool,
+    /// Dominant viseme (`Sil` when closed or no vowel could be classified).
+    pub viseme: Viseme,
+    /// `0.0..=1.0`; how strongly `viseme` is trusted (exact timeline sources report `1.0`).
+    pub viseme_confidence: f32,
 }
 
 impl LipSyncFrame {
@@ -19,6 +26,8 @@ impl LipSyncFrame {
         mouth_form: 0.0,
         rms: 0.0,
         silence_exceeded_400ms: false,
+        viseme: Viseme::Sil,
+        viseme_confidence: 0.0,
     };
 }
 
@@ -36,6 +45,8 @@ pub struct PcmLipSyncAnalyzer {
     channels: u16,
     silence_accum_secs: f32,
     noise_gate_linear: f32,
+    vowel: VowelEstimator,
+    mono: Vec<f32>,
 }
 
 impl PcmLipSyncAnalyzer {
@@ -47,6 +58,8 @@ impl PcmLipSyncAnalyzer {
             channels: channels.max(1),
             silence_accum_secs: 0.0,
             noise_gate_linear,
+            vowel: VowelEstimator::new(sample_rate),
+            mono: Vec::new(),
         }
     }
 
@@ -72,6 +85,7 @@ impl PcmLipSyncAnalyzer {
         let mut low_state = GoertzelState::new(self.sample_rate, 380.0);
         let mut high_state = GoertzelState::new(self.sample_rate, 1900.0);
 
+        self.mono.clear();
         let mut valid_samples = 0_usize;
         let mut sum_sq = 0.0_f32;
         for frame in samples.chunks_exact(ch) {
@@ -95,6 +109,7 @@ impl PcmLipSyncAnalyzer {
                 low_state.push(m);
                 high_state.push(m);
             }
+            self.mono.push(m);
         }
 
         let rms = if valid_samples > 0 {
@@ -112,6 +127,8 @@ impl PcmLipSyncAnalyzer {
                 mouth_form: 0.0,
                 rms,
                 silence_exceeded_400ms: self.silence_accum_secs > SILENCE_PAUSE_SECS,
+                viseme: Viseme::Sil,
+                viseme_confidence: 0.0,
             };
         }
 
@@ -130,11 +147,33 @@ impl PcmLipSyncAnalyzer {
             0.0
         };
 
+        // Blend the vowel classification over the legacy two-band estimate by confidence, so a
+        // non-vowel signal (confidence ~0) behaves exactly as before.
+        let (viseme, confidence, mouth_form, mouth_open_y) = match self.vowel.estimate(&self.mono) {
+            Some(est) if est.confidence > 0.0 => {
+                let c = est.confidence;
+                let (mut form, mut open) = (0.0_f32, 0.0_f32);
+                for (w, v) in est.weights.iter().zip(Viseme::VOWELS) {
+                    form += w * v.form();
+                    open += w * v.openness();
+                }
+                (
+                    est.dominant(),
+                    c,
+                    mouth_form * (1.0 - c) + form * c,
+                    normalized * ((1.0 - c) + open * c),
+                )
+            }
+            _ => (Viseme::Sil, 0.0, mouth_form, normalized),
+        };
+
         LipSyncFrame {
-            mouth_open_y: normalized,
+            mouth_open_y,
             mouth_form,
             rms,
             silence_exceeded_400ms: false,
+            viseme,
+            viseme_confidence: confidence,
         }
     }
 }
@@ -253,5 +292,37 @@ mod tests {
         assert!(eof.mouth_form.abs() < f32::EPSILON);
         let after_reset = analyzer.analyze_interleaved(&quiet);
         assert!(!after_reset.silence_exceeded_400ms);
+    }
+
+    #[test]
+    fn realtime_vowel_blends_into_form_and_open_and_tone_keeps_legacy() {
+        use crate::viseme::Viseme;
+        use crate::vowel::tests::synth_vowel;
+        let sr = 24_000;
+        let mut an = PcmLipSyncAnalyzer::new(sr, 1);
+        let win = an.window_sample_count();
+        let mut check = |v: Viseme, form_sign: f32| {
+            let wave = synth_vowel(v, 160.0, sr, 0.2);
+            let f = an.analyze_interleaved(&wave[800..800 + win]);
+            assert_eq!(f.viseme, v);
+            assert!(f.viseme_confidence > 0.5);
+            if form_sign != 0.0 {
+                assert!(
+                    f.mouth_form * form_sign > 0.2,
+                    "{v:?} form={}",
+                    f.mouth_form
+                );
+            }
+            f
+        };
+        let a = check(Viseme::A, 0.0); // /a/ is width-neutral
+        let i = check(Viseme::I, 1.0);
+        let u = check(Viseme::U, -1.0);
+        assert!(a.mouth_open_y > i.mouth_open_y, "a opens wider than i");
+        assert!(a.mouth_open_y > u.mouth_open_y, "a opens wider than u");
+        // A plain sine has no formant structure: viseme stays Sil and legacy path is unchanged.
+        let tone = sine_wave(380.0, sr, 0.1, 0.15);
+        let f = an.analyze_interleaved(&tone[..win]);
+        assert!(f.viseme_confidence < 0.5 && f.mouth_form < -0.3);
     }
 }

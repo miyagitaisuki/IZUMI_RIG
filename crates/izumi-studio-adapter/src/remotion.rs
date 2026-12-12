@@ -3,7 +3,7 @@ use izumi_avatar_core::backend::{MockRigBackend, RigBackend};
 use izumi_avatar_core::controller::AvatarController;
 use izumi_avatar_core::director::{DirectorCue, PerformanceDirector};
 use izumi_avatar_core::error::AvatarError;
-use izumi_avatar_core::lipsync::PcmLipSyncAnalyzer;
+use izumi_avatar_core::lipsync::{LipSyncFrame, PcmLipSyncAnalyzer};
 use izumi_avatar_core::pose::HandPose;
 use sha2::{Digest, Sha256};
 
@@ -100,6 +100,9 @@ impl FrameSinkBackend for MockRigBackend {
 pub struct FrameInput<'a> {
     pub cue: Option<DirectorCue>,
     pub pcm_samples: &'a [f32],
+    /// Exact lip-sync for this frame (e.g. from `VisemeTimeline::frame_at`). When `Some`, the
+    /// PCM window is not analyzed; when `None`, the real-time PCM analyzer is used.
+    pub lipsync: Option<LipSyncFrame>,
 }
 
 /// Validates and normalizes relative asset paths for Windows/Linux (`EC-04`).
@@ -176,7 +179,9 @@ pub fn render_sequence_sha256<B: FrameSinkBackend>(
         if let Some(cue) = frame.cue.clone() {
             director.submit_cue(cue, &mut ctrl)?;
         }
-        let lip = analyzer.analyze_interleaved(frame.pcm_samples);
+        let lip = frame
+            .lipsync
+            .unwrap_or_else(|| analyzer.analyze_interleaved(frame.pcm_samples));
         director.apply_lipsync(lip, &mut ctrl)?;
         director.tick(dt_secs, &mut ctrl)?;
 
@@ -214,21 +219,25 @@ mod tests {
                 utterance_duration_secs: 1.0,
             }),
             pcm_samples: &speech,
+            lipsync: None,
         });
         for _ in 1..15 {
             inputs.push(FrameInput {
                 cue: None,
                 pcm_samples: &speech,
+                lipsync: None,
             });
         }
         inputs.push(FrameInput {
             cue: Some(DirectorCue::SlideTransition),
             pcm_samples: &quiet,
+            lipsync: None,
         });
         for _ in 16..20 {
             inputs.push(FrameInput {
                 cue: None,
                 pcm_samples: &quiet,
+                lipsync: None,
             });
         }
 
@@ -247,11 +256,13 @@ mod tests {
                 utterance_duration_secs: 1.0,
             }),
             pcm_samples: &speech,
+            lipsync: None,
         });
         for _ in 1..20 {
             alt_inputs.push(FrameInput {
                 cue: None,
                 pcm_samples: &speech,
+                lipsync: None,
             });
         }
         let alt_hash =

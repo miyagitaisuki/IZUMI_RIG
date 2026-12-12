@@ -11,3 +11,5 @@ pub mod expression;
 pub mod lipsync;
 pub mod mixer;
 pub mod pose;
+pub mod viseme;
+pub mod vowel;
