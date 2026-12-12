@@ -1,4 +1,5 @@
 use crate::p2l_backend::P2lRigBackend;
+use crate::wav_lipsync::{lipsync_frames_from_wav, WavAudio};
 use izumi_avatar_core::backend::{MockRigBackend, RigBackend};
 use izumi_avatar_core::controller::AvatarController;
 use izumi_avatar_core::director::{DirectorCue, PerformanceDirector};
@@ -193,6 +194,35 @@ pub fn render_sequence_sha256<B: FrameSinkBackend>(
 
     let digest = hasher.finalize();
     Ok(digest.iter().map(|b| format!("{b:02x}")).collect())
+}
+
+/// Offline entry point for AivisSpeech podcasts (`PR-01` / `PR-07`): lip-sync is derived from
+/// the rendered `audio` (one frame per video frame at `config.fps`) and the frame count follows
+/// the audio length. `cues[n]` is the optional director cue for frame `n`; frames past the end of
+/// `cues` have none.
+pub fn render_wav_sequence_sha256<B: FrameSinkBackend>(
+    backend: B,
+    config: RemotionRenderConfig,
+    audio: &WavAudio,
+    cues: &[Option<DirectorCue>],
+) -> Result<String, AvatarError> {
+    let lips = lipsync_frames_from_wav(audio, config.fps)?;
+    let frames: Vec<FrameInput<'_>> = lips
+        .into_iter()
+        .enumerate()
+        .map(|(n, lip)| FrameInput {
+            cue: cues.get(n).cloned().flatten(),
+            pcm_samples: &[],
+            lipsync: Some(lip),
+        })
+        .collect();
+    render_sequence_sha256(
+        backend,
+        config,
+        audio.sample_rate(),
+        audio.channels(),
+        &frames,
+    )
 }
 
 #[cfg(test)]

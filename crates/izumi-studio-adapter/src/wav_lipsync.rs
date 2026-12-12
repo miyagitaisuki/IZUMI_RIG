@@ -14,12 +14,41 @@ fn err(msg: impl Into<String>) -> AvatarError {
 /// Decoded PCM audio (interleaved `f32`).
 #[derive(Debug, Clone, PartialEq)]
 pub struct WavAudio {
-    pub sample_rate: u32,
-    pub channels: u16,
-    pub samples: Vec<f32>,
+    sample_rate: u32,
+    channels: u16,
+    samples: Vec<f32>,
 }
 
 impl WavAudio {
+    /// Builds audio from interleaved samples. Fails closed on a zero rate/channel count or a
+    /// sample count that is not a whole number of frames.
+    pub fn new(sample_rate: u32, channels: u16, samples: Vec<f32>) -> Result<Self, AvatarError> {
+        if sample_rate == 0 || channels == 0 {
+            return Err(err("sample rate and channels must be > 0"));
+        }
+        if !samples.len().is_multiple_of(usize::from(channels)) {
+            return Err(err("sample count is not a whole number of frames"));
+        }
+        Ok(Self {
+            sample_rate,
+            channels,
+            samples,
+        })
+    }
+
+    pub fn sample_rate(&self) -> u32 {
+        self.sample_rate
+    }
+
+    pub fn channels(&self) -> u16 {
+        self.channels
+    }
+
+    /// Interleaved samples.
+    pub fn samples(&self) -> &[f32] {
+        &self.samples
+    }
+
     pub fn duration_secs(&self) -> f32 {
         let per_sec = self.sample_rate as f32 * f32::from(self.channels);
         self.samples.len() as f32 / per_sec
@@ -41,7 +70,18 @@ impl WavAudio {
             let id = &bytes[pos..pos + 4];
             let size = u32_at(pos + 4) as usize;
             let body = pos + 8;
-            let end = body.saturating_add(size).min(bytes.len());
+            let streaming = id == b"data" && size == 0xFFFF_FFFF;
+            let declared_end = body.saturating_add(size);
+            if declared_end > bytes.len() && !streaming {
+                if id == b"data" {
+                    return Err(err(format!(
+                        "WAV data chunk truncated: declares {size} bytes, file has {}",
+                        bytes.len().saturating_sub(body)
+                    )));
+                }
+                break;
+            }
+            let end = declared_end.min(bytes.len());
             if id == b"fmt " && end - body >= 16 {
                 let mut tag = u16_at(body);
                 if tag == 0xFFFE && end - body >= 26 {
@@ -55,8 +95,23 @@ impl WavAudio {
         }
         let (tag, channels, sample_rate, bits) = fmt.ok_or_else(|| err("WAV has no fmt chunk"))?;
         let data = data.ok_or_else(|| err("WAV has no data chunk"))?;
-        if channels == 0 || sample_rate == 0 {
-            return Err(err("WAV has zero channels or sample rate"));
+        let bytes_per_sample = match (tag, bits) {
+            (1, 16) => 2,
+            (1, 24) => 3,
+            (1, 32) | (3, 32) => 4,
+            _ => {
+                return Err(err(format!(
+                    "unsupported WAV format tag {tag} / {bits} bit"
+                )))
+            }
+        };
+        if !data
+            .len()
+            .is_multiple_of(bytes_per_sample * usize::from(channels.max(1)))
+        {
+            return Err(err(
+                "WAV data length is not a whole number of sample frames",
+            ));
         }
         let samples: Vec<f32> = match (tag, bits) {
             (1, 16) => data
@@ -89,11 +144,7 @@ impl WavAudio {
                 )))
             }
         };
-        Ok(Self {
-            sample_rate,
-            channels,
-            samples,
-        })
+        Self::new(sample_rate, channels, samples)
     }
 }
 
@@ -160,6 +211,28 @@ mod tests {
         assert_eq!(a.samples, vec![0.0, 0.5, -0.5]);
         assert!(WavAudio::parse(b"nope").is_err());
         assert!(lipsync_frames_from_wav(&a, 0).is_err());
+    }
+
+    #[test]
+    fn invalid_audio_never_panics_and_malformed_data_fails_closed() {
+        assert!(WavAudio::new(24_000, 0, vec![0.0]).is_err());
+        assert!(WavAudio::new(0, 1, vec![0.0]).is_err());
+        assert!(WavAudio::new(24_000, 2, vec![0.0; 3]).is_err());
+
+        let good = wav16(24_000, 1, &[1, 2, 3, 4, 5, 6]);
+        // Truncated: data chunk declares more bytes than the file holds.
+        assert!(WavAudio::parse(&good[..good.len() - 4]).is_err());
+        // Odd byte count for PCM16 mono.
+        let mut odd = wav16(24_000, 1, &[1, 2, 3]);
+        let new_len = (odd.len() - 1) as u32;
+        let data_len_pos = odd.len() - 6 - 4;
+        odd[data_len_pos..data_len_pos + 4].copy_from_slice(&5u32.to_le_bytes());
+        odd.truncate(new_len as usize);
+        assert!(WavAudio::parse(&odd).is_err());
+        // Zero channels in the header.
+        let mut zero = wav16(24_000, 1, &[1, 2]);
+        zero[22..24].copy_from_slice(&0u16.to_le_bytes());
+        assert!(WavAudio::parse(&zero).is_err());
     }
 
     #[test]
