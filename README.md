@@ -31,12 +31,24 @@ cargo deny check
 1. Sign in to Google AI Studio with the `@gmail.com` holding Google AI Pro.
 2. Claim the `$10/month` Gemini API credits.
 3. Link Cloud Billing and prepay the minimum threshold (`$5`+) to unlock Paid API Key.
-4. Set `GEMINI_API_KEY` before running `peel` or `hard-mask`:
+4. Set `GEMINI_API_KEY` in the environment before running `peel` or `hard-mask` (the key is deliberately **not** a CLI flag, so it never lands in shell history or the process list):
 
 ```powershell
-# Pack existing PNG layers (strips alpha < 16, crops bbox, validates layout.json)
+$env:GEMINI_API_KEY = Read-Host "Gemini API key"
+cargo run -- peel --input ./base.png --prompt "peel front hair" --out-dir ./peel_pass_01
+```
+
+## Packing layers
+
+```powershell
+# Strips alpha < 16, crops bbox, validates layout.json, orders layers by painter's rank
 cargo run -- pack --name izumi_adult --input-dir ./raw_layers --out-dir ./izumi_adult_ssot
 ```
+
+- Layer names are matched **exactly** (after stripping `_l/_r/_left/_right` and trailing `_<n>`) against a vocabulary, e.g. `front_hair`, `hand_l`. Unknown names produce a warning and are placed last, ungrouped.
+- Extend the vocabulary with `--layer-map layers.json`: `{"tear_drop": {"rank": 77, "group": "head"}}`.
+- Two input files that collapse to the same name (e.g. `front hair.png` and `front_hair.png`) are rejected.
+- Packing is staged in a sibling `<out-dir>.packing` folder; on failure the previous `parts/` and `layout.json` are left untouched.
 
 ## `RT-08` Windows 11 10-Cycle RAM Budget Check
 

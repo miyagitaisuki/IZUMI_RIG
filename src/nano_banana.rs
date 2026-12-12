@@ -6,7 +6,7 @@ use reqwest::blocking::Client;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 pub const INTERACTIONS_ENDPOINT: &str =
@@ -219,7 +219,14 @@ impl NanoBananaClient {
     }
 
     /// Sends an interaction request and writes decoded PNG outputs to `out_dir`.
-    pub fn run_and_save(&self, payload: &Value, out_dir: &Path) -> Result<String, PackError> {
+    ///
+    /// Fails (instead of reporting success) when the response has no `id`, no image
+    /// output, or an output whose base64 payload cannot be decoded.
+    pub fn run_and_save(
+        &self,
+        payload: &Value,
+        out_dir: &Path,
+    ) -> Result<SavedInteraction, PackError> {
         validate_payload_json(payload)?;
         let resp = self
             .http
@@ -237,36 +244,60 @@ impl NanoBananaClient {
                 body: body_text,
             });
         }
+        save_interaction_response(&body_text, out_dir)
+    }
+}
 
-        let parsed: Value = serde_json::from_str(&body_text)?;
-        fs::create_dir_all(out_dir).map_err(|source| PackError::Io {
-            path: out_dir.to_path_buf(),
-            source,
-        })?;
+/// Result of a successful interaction: its id and the PNG files written for it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SavedInteraction {
+    pub id: String,
+    pub files: Vec<PathBuf>,
+}
 
-        let interaction_id = parsed
-            .get("id")
-            .and_then(Value::as_str)
-            .unwrap_or("")
-            .to_owned();
+/// Parses an interactions response body and writes its image outputs to `out_dir`.
+pub fn save_interaction_response(
+    body_text: &str,
+    out_dir: &Path,
+) -> Result<SavedInteraction, PackError> {
+    let parsed: Value = serde_json::from_str(body_text)?;
+    let id = parsed
+        .get("id")
+        .and_then(Value::as_str)
+        .filter(|s| !s.is_empty())
+        .ok_or(PackError::ApiMissingInteractionId)?
+        .to_owned();
 
-        let mut layer_idx = 0usize;
-        if let Some(outputs) = parsed.get("outputs").and_then(Value::as_array) {
-            for item in outputs {
-                if let Some(b64) = item.get("data").and_then(Value::as_str) {
-                    if let Ok(bytes) = BASE64.decode(b64) {
-                        let out_path = out_dir.join(format!("layer_{layer_idx:02}.png"));
-                        fs::write(&out_path, bytes).map_err(|source| PackError::Io {
-                            path: out_path,
-                            source,
-                        })?;
-                        layer_idx += 1;
-                    }
-                }
+    let mut decoded: Vec<Vec<u8>> = Vec::new();
+    if let Some(outputs) = parsed.get("outputs").and_then(Value::as_array) {
+        for (index, item) in outputs.iter().enumerate() {
+            if let Some(b64) = item.get("data").and_then(Value::as_str) {
+                let bytes = BASE64.decode(b64).map_err(|e| PackError::ApiBadImageData {
+                    index,
+                    reason: e.to_string(),
+                })?;
+                decoded.push(bytes);
             }
         }
-        Ok(interaction_id)
     }
+    if decoded.is_empty() {
+        return Err(PackError::ApiNoOutput);
+    }
+
+    fs::create_dir_all(out_dir).map_err(|source| PackError::Io {
+        path: out_dir.to_path_buf(),
+        source,
+    })?;
+    let mut files = Vec::with_capacity(decoded.len());
+    for (layer_idx, bytes) in decoded.into_iter().enumerate() {
+        let out_path = out_dir.join(format!("layer_{layer_idx:02}.png"));
+        fs::write(&out_path, bytes).map_err(|source| PackError::Io {
+            path: out_path.clone(),
+            source,
+        })?;
+        files.push(out_path);
+    }
+    Ok(SavedInteraction { id, files })
 }
 
 #[cfg(test)]
@@ -338,5 +369,47 @@ mod tests {
             build_hard_mask_payload(&opaque_base, &mask, None, "hand", ThinkingLevel::High)
                 .expect("valid hard mask payload");
         assert_eq!(payload["model"], MODEL_ID);
+    }
+
+    fn scratch(tag: &str) -> PathBuf {
+        let p = std::env::temp_dir().join(format!("izumi_nb_{tag}_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&p);
+        p
+    }
+
+    #[test]
+    fn response_without_images_or_id_is_an_error() {
+        let dir = scratch("noout");
+        let err =
+            save_interaction_response(r#"{"id":"abc","outputs":[]}"#, &dir).expect_err("no output");
+        assert!(matches!(err, PackError::ApiNoOutput));
+        let err =
+            save_interaction_response(r#"{"outputs":[{"data":"AA=="}]}"#, &dir).expect_err("no id");
+        assert!(matches!(err, PackError::ApiMissingInteractionId));
+        let err = save_interaction_response(r#"{"id":"","outputs":[{"data":"AA=="}]}"#, &dir)
+            .expect_err("empty id");
+        assert!(matches!(err, PackError::ApiMissingInteractionId));
+    }
+
+    #[test]
+    fn invalid_base64_is_reported_not_skipped() {
+        let dir = scratch("badb64");
+        let err = save_interaction_response(r#"{"id":"abc","outputs":[{"data":"***"}]}"#, &dir)
+            .expect_err("bad base64");
+        assert!(matches!(err, PackError::ApiBadImageData { index: 0, .. }));
+        assert!(!dir.exists());
+    }
+
+    #[test]
+    fn valid_response_writes_files_and_returns_paths() {
+        let dir = scratch("ok");
+        let saved = save_interaction_response(
+            r#"{"id":"abc","outputs":[{"data":"AAEC"},{"type":"text"},{"data":"AwQF"}]}"#,
+            &dir,
+        )
+        .expect("ok");
+        assert_eq!(saved.id, "abc");
+        assert_eq!(saved.files.len(), 2);
+        assert_eq!(fs::read(&saved.files[1]).expect("read"), vec![3, 4, 5]);
     }
 }
