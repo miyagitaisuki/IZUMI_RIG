@@ -371,8 +371,9 @@ mod tests {
     fn pack_rejects_names_colliding_after_sanitize() {
         let input = tmp("in_dup");
         let out = tmp("out_dup").join("pack");
-        write_layer(&input, "Face.png");
-        write_layer(&input, "face.png");
+        // Distinct files on every OS (Windows is case-insensitive), same stem once sanitized.
+        write_layer(&input, "front hair.png");
+        write_layer(&input, "front_hair.png");
         let err = pack_directory(
             "t",
             &input,

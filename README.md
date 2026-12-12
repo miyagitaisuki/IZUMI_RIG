@@ -47,7 +47,7 @@ cargo run -- pack --name izumi_adult --input-dir ./raw_layers --out-dir ./izumi_
 
 - Layer names are matched **exactly** (after stripping `_l/_r/_left/_right` and trailing `_<n>`) against a vocabulary, e.g. `front_hair`, `hand_l`. Unknown names produce a warning and are placed last, ungrouped.
 - Extend the vocabulary with `--layer-map layers.json`: `{"tear_drop": {"rank": 77, "group": "head"}}`.
-- Two input files that collapse to the same name (e.g. `Face.png` and `face.png`) are rejected.
+- Two input files that collapse to the same name (e.g. `front hair.png` and `front_hair.png`) are rejected.
 - Packing is staged in a sibling `<out-dir>.packing` folder; on failure the previous `parts/` and `layout.json` are left untouched.
 
 ## `RT-08` Windows 11 10-Cycle RAM Budget Check
