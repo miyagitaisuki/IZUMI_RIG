@@ -1,5 +1,6 @@
 use izumi_avatar_core::backend::MockRigBackend;
 use izumi_avatar_core::director::DirectorCue;
+use izumi_studio_adapter::audio_query::VisemeTimeline;
 use izumi_studio_adapter::remotion::{
     normalize_asset_rel_path, render_sequence_sha256, FrameInput, RemotionRenderConfig,
 };
@@ -22,20 +23,24 @@ fn studio_adapter_end_to_end_remotion_determinism_and_paths() {
             utterance_duration_secs: 0.35,
         }),
         pcm_samples: &speech,
+        lipsync: None,
     });
     for _ in 1..8 {
         frames.push(FrameInput {
             cue: None,
             pcm_samples: &speech,
+            lipsync: None,
         });
     }
     frames.push(FrameInput {
         cue: Some(DirectorCue::SlideTransition),
         pcm_samples: &silence,
+        lipsync: None,
     });
     frames.push(FrameInput {
         cue: None,
         pcm_samples: &silence,
+        lipsync: None,
     });
 
     let cfg = RemotionRenderConfig {
@@ -57,8 +62,51 @@ fn studio_adapter_end_to_end_remotion_determinism_and_paths() {
             utterance_duration_secs: 0.2,
         }),
         pcm_samples: &speech,
+        lipsync: None,
     }];
     let h_diff = render_sequence_sha256(MockRigBackend::default(), cfg, 24_000, 1, &alt_frames)
         .expect("render diff");
     assert_ne!(h1, h_diff);
+}
+
+#[test]
+fn audio_query_timeline_drives_frames_deterministically() {
+    let query = r#"{"accent_phrases":[{"moras":[
+      {"text":"ア","consonant":null,"consonant_length":null,"vowel":"a","vowel_length":0.2,"pitch":5.0},
+      {"text":"イ","consonant":null,"consonant_length":null,"vowel":"i","vowel_length":0.2,"pitch":5.0}
+    ]}],"speedScale":1.0,"prePhonemeLength":0.0,"postPhonemeLength":0.0}"#;
+    let timeline = VisemeTimeline::from_audio_query_json(query).expect("timeline");
+    let silence = vec![0.0_f32; 800];
+    let config = RemotionRenderConfig {
+        fps: 30,
+        width: 16,
+        height: 16,
+        seed: 9,
+    };
+    let build = |tl: &VisemeTimeline| -> Vec<FrameInput<'_>> {
+        (0..12)
+            .map(|n| FrameInput {
+                cue: None,
+                pcm_samples: &silence,
+                lipsync: Some(tl.frame_at(n as f32 / 30.0)),
+            })
+            .collect()
+    };
+    let run = |tl: &VisemeTimeline| {
+        render_sequence_sha256(MockRigBackend::default(), config, 24_000, 1, &build(tl))
+            .expect("render")
+    };
+    assert_eq!(run(&timeline), run(&timeline));
+
+    // Silent PCM + exact visemes must differ from the PCM-only path (which would stay closed).
+    let pcm_only: Vec<FrameInput<'_>> = (0..12)
+        .map(|_| FrameInput {
+            cue: None,
+            pcm_samples: &silence,
+            lipsync: None,
+        })
+        .collect();
+    let closed = render_sequence_sha256(MockRigBackend::default(), config, 24_000, 1, &pcm_only)
+        .expect("pcm only");
+    assert_ne!(run(&timeline), closed);
 }
