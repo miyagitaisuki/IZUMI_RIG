@@ -7,7 +7,7 @@ license.workspace = true
 description = "Lock-free audio tap, 30Hz IPC channel DTO, Barge-In fade, and RAM/WebGL guards for IZUMI_TALK_RUST."
 
 [dependencies]
-izumi-avatar-core = { path = "../izumi-avatar-core" }
+izumi-avatar-core.workspace = true
 rtrb = "0.3"
 serde.workspace = true
 

@@ -86,7 +86,7 @@ impl FrameSinkBackend for MockRigBackend {
             .wrapping_mul(17)
             .wrapping_add(expr_byte)
             .wrapping_add(clip_count);
-        for px in buf.chunks_exact_mut(4) {
+        for px in buf.as_chunks_mut::<4>().0 {
             px[0] = r;
             px[1] = g;
             px[2] = b;

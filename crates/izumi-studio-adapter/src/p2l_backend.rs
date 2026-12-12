@@ -144,7 +144,7 @@ impl P2lRigBackend {
 
         // `p2l_runtime::render::render` writes premultiplied float RGBA; convert to straight RGBA8.
         let mut out = Vec::with_capacity(pixel_count);
-        for px in f32_buf.chunks_exact(4) {
+        for px in f32_buf.as_chunks::<4>().0 {
             let a = px[3].clamp(0.0, 1.0);
             let (r, g, b) = if a > 1e-6 {
                 (
