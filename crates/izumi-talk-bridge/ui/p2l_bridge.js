@@ -7,9 +7,18 @@ const HAND_POSE_GROUP = "hand_variants";
 const MAX_STEP_DT_SECS = 0.05;
 
 export class IzumiLiveStage {
-  constructor(canvas, playerFactory) {
+  /**
+   * @param {HTMLCanvasElement} canvas
+   * @param {(canvas, modelUrl: string) => Promise<object>} playerFactory
+   * @param {{ onError?: (err: Error, phase: string) => void }} [options]
+   *   `onError` is told about failures that happen in event handlers (e.g. a model that
+   *   cannot be reloaded after `webglcontextrestored`), where nobody can `await` them.
+   */
+  constructor(canvas, playerFactory, options = {}) {
     this.canvas = canvas;
     this.playerFactory = playerFactory;
+    this.onError = options.onError ?? ((err, phase) => console.error(`[IzumiLiveStage:${phase}]`, err));
+    this.failed = false;
     this.player = null;
     this.activeModelUrl = null;
     this.paused = false;
@@ -33,15 +42,28 @@ export class IzumiLiveStage {
       this.unloadCurrentPlayer();
     });
 
-    this.canvas.addEventListener("webglcontextrestored", async () => {
-      this.contextLost = false;
+    this.canvas.addEventListener("webglcontextrestored", () => this.restoreAfterContextLoss());
+  }
+
+  /** Reloads the active model after a WebGL context loss. Safe to call again after a failure. */
+  async restoreAfterContextLoss() {
+    this.contextLost = false;
+    try {
       if (this.activeModelUrl) {
         await this.switchModel(this.activeModelUrl);
       }
-      if (this.contextLost) return;
-      this.paused = false;
-      this.startLoop();
-    });
+    } catch (err) {
+      // Stay paused (nothing to draw) but make the failure visible and retryable.
+      this.failed = true;
+      this.paused = true;
+      this.onError(err instanceof Error ? err : new Error(String(err)), "restore");
+      return false;
+    }
+    if (this.contextLost) return false;
+    this.failed = false;
+    this.paused = false;
+    this.startLoop();
+    return true;
   }
 
   unloadCurrentPlayer() {
@@ -58,7 +80,14 @@ export class IzumiLiveStage {
     const epoch = ++this.switchEpoch;
     this.unloadCurrentPlayer();
     this.activeModelUrl = modelUrl;
-    const nextPlayer = await this.playerFactory(this.canvas, modelUrl);
+    let nextPlayer;
+    try {
+      nextPlayer = await this.playerFactory(this.canvas, modelUrl);
+    } catch (err) {
+      // A newer switchModel() call owns the state now; only the latest call reports failure.
+      if (epoch === this.switchEpoch) this.player = null;
+      throw err;
+    }
     if (epoch !== this.switchEpoch || this.contextLost) {
       if (nextPlayer && typeof nextPlayer.unload === "function") {
         nextPlayer.unload();
