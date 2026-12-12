@@ -1,13 +1,11 @@
 # Voice fixtures (AivisSpeech)
 
 Generated with the local AivisSpeech Engine `1.2.0` through its HTTP API.
-Engine defaults everywhere — no gain, EQ, trim or resampling.
+Engine defaults everywhere — no gain, EQ, trim or resampling. `manifest.json` carries every
+measured number: WAV header fields, duration, median F0, sha256, the per-mora table, and the
+per-take listings.
 
-The WAVs were produced with `/audio_query` (POST) then `/synthesis` (POST) using the query
-unmodified. `manifest.json` carries every measured number: WAV header fields, duration,
-median F0, sha256, and the full per-mora table.
-
-## Sentence set (4 files)
+## Sentence set (4 files, one take each)
 
 Text (both sentences in one utterance):
 
@@ -16,38 +14,55 @@ Text (both sentences in one utterance):
 ```
 
 Sentence 1 (`あの いえ の うえ に、え が ある。`) is the natural carrier for あ い う え お;
-sentence 2 is a sustained vowel sweep (`あー いー うー えー おー`) for F1/F2 averaging.
+sentence 2 is a sustained vowel sweep (`あー いー うー えー おー`).
 
-| voice | model | speaker id | length | WAV | audio_query JSON | sha256 |
-|---|---|---|---|---|---|---|
-| `izumi` | まい / Izumi | 1431611904 | 4.74s | `izumi/izumi_aiueo.wav` | `izumi/izumi_aiueo.audio_query.json` | 552453c8361bb95f… |
-| `fumi` | fumifumi / ふみ | 606865152 | 3.811s | `fumi/fumi_aiueo.wav` | `fumi/fumi_aiueo.audio_query.json` | 42d024ba0996ec78… |
-| `hana` | 花音 / はな | 1325133120 | 4.948s | `hana/hana_aiueo.wav` | `hana/hana_aiueo.audio_query.json` | 3b7cc6d065d5ae4d… |
-| `nagi` | NAGI (private model) | 317489376 | 3.409s | `nagi/nagi_aiueo.wav` | `nagi/nagi_aiueo.audio_query.json` | aac394fa22ee9be0… |
+| voice | model | speaker id | length | WAV | sha256 |
+|---|---|---|---|---|---|
+| `izumi` | まい / Izumi | 1431611904 | 4.74s | `izumi/izumi_aiueo.wav` | 552453c8361bb95f… |
+| `fumi` | fumifumi / ふみ | 606865152 | 3.811s | `fumi/fumi_aiueo.wav` | 42d024ba0996ec78… |
+| `hana` | 花音 / はな | 1325133120 | 4.948s | `hana/hana_aiueo.wav` | 3b7cc6d065d5ae4d… |
+| `nagi` | NAGI (private model) | 317489376 | 3.409s | `nagi/nagi_aiueo.wav` | aac394fa22ee9be0… |
 
-## Per-vowel set (20 files, for the F1/F2 tool)
+Each voice also has `<voice>_aiueo.audio_query.json` next to its WAV.
 
-`tests/fixtures/voices/<voice>/vowel_{a,i,u,e,o}.wav` — one sustained vowel per file,
-text `<vowel>ーーー` (`あーーー` / `いーーー` / `うーーー` / `えーーー` / `おーーー`).
+## Per-vowel set (60 files = 4 voices × 5 vowels × 3 takes)
 
-`vowel_queries.json` holds the five `/audio_query` results. They are **identical for all four
-speakers** (verified), so one copy is enough — the voice only changes at `/synthesis`.
+`tests/fixtures/voices/<voice>/vowel_<vowel>_t<1..3>.wav`, text `<vowel>ーーー`.
 
-Segmentation needs no VAD: the query reports `prePhonemeLength = postPhonemeLength = 0.1 s`,
-so the sustained vowel is everything except the first and last 0.1 s. `manifest.json` →
-`vowel_set.files` lists the voiced length of every file.
+Three takes per vowel on purpose: `/synthesis` is **not bit-reproducible**, so a single file
+cannot separate voice character from take-to-take variance.
+
+`vowel_queries.json` holds the five `/audio_query` results — **identical for all four speakers**
+(verified), so one copy is enough; only `/synthesis` depends on the voice.
+
+### Segmentation (no VAD needed)
+
+The query reports `prePhonemeLength = postPhonemeLength = 0.1 s`, so the sustained vowel is
+everything except the first and last 0.1 s. `manifest.json` → `vowel_set.files` lists
+`voiced_region_secs`, `median_f0_hz`, `peak` and `sha256` for all 60 files.
+
+### Take durations (s) — proof the takes differ
 
 | voice | a | i | u | e | o |
 |---|---|---|---|---|---|
-| izumi | 1060 | 315 | 271 | 419 | 514 |
-| fumi | — | 239 | — | — | 900 |
-| hana | 945 | 452 | 439 | 743 | 811 |
-| nagi | 882 | 341 | 386 | 607 | 605 |
+| izumi | 1.14 ± 0.012 | 1.036 ± 0.031 | 1.09 ± 0.007 | 1.137 ± 0.029 | 1.055 ± 0.024 |
+| fumi | 0.502 ± 0.0 | 0.525 ± 0.0 | 0.51 ± 0.013 | 0.545 ± 0.013 | 0.525 ± 0.02 |
+| hana | 1.376 ± 0.013 | 1.245 ± 0.051 | 1.311 ± 0.035 | 1.257 ± 0.031 | 1.227 ± 0.151 |
+| nagi | 0.931 ± 0.031 | 0.947 ± 0.048 | 0.916 ± 0.047 | 0.989 ± 0.024 | 0.916 ± 0.007 |
 
-F1 in Hz from a quick LPC QC (order 16 @ 14.7 kHz, 80 ms frames). **Indicative only**: that
-run's F2 is unreliable because F2/F3 merge in these voices — solving that is the tool's job.
-The F1 ordering is the expected one for あ い う え お in every voice, so each file carries the
-vowel its name says.
+### Indicative F1 (Hz, mean ± sd over the 3 takes)
+
+| voice | a | i | u | e | o |
+|---|---|---|---|---|---|
+| izumi | 1019 ± 7 | 341 ± 23 | 307 ± 30 | 604 ± 56 | 538 ± 34 |
+| fumi | 882 | 284 ± 33 | — | 718 ± 200 | 772 ± 40 |
+| hana | 955 ± 18 | 512 ± 22 | 459 ± 17 | 753 ± 40 | 710 ± 5 |
+| nagi | 882 ± 25 | 377 ± 44 | 323 ± 3 | 581 ± 44 | 620 ± 15 |
+
+From a quick LPC QC inside this repo's fixture pass (order 16 @ 14.7 kHz, 50 ms frames,
+Levinson-Durbin + Durand-Kerner). **Indicative only** — F2 from that run is unreliable because
+F2/F3 merge in these voices, which is what the real tool has to solve. `fumi` degrades first:
+his takes are ~0.3 s of vowel, so some cells have one or zero usable frames.
 
 ## Format
 
@@ -60,12 +75,12 @@ vowel its name says.
 
 ## Determinism
 
-`/synthesis` is **not bit-reproducible**: same text, same speaker, same query, three takes of
-`vowel_a` gave 1.106 / 1.082 / 1.117 s (izumi) and 0.525 / 0.490 / 0.502 s (fumi). So the
-committed WAVs are one take each, the sha256 values identify those files only, and per-voice
-F1/F2 tables should be averaged over several takes rather than tuned on a single file.
+`/synthesis` is not bit-reproducible: same text, same speaker, same query, three takes of
+`vowel_a` gave 1.106 / 1.082 / 1.117 s (izumi) and 0.525 / 0.490 / 0.502 s (fumi). The sha256
+values identify the committed files only. Average F1/F2 over the takes instead of tuning a
+table on one file.
 
-## Length fields (the question this fixture answers)
+## Length fields (the question these fixtures answer)
 
 Measured on all 4 voices, every mora:
 

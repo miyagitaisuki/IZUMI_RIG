@@ -1050,385 +1050,965 @@
     "queries_are_speaker_independent": true,
     "segmentation_hint": "/audio_query reports nothing about mora length, but does give prePhonemeLength/postPhonemeLength (0.1 s each): drop that head and tail and the rest is the sustained vowel — no VAD needed.",
     "files": {
-      "izumi/vowel_a.wav": {
+      "izumi/vowel_a_t1.wav": {
         "voice": "izumi",
         "speaker_id": 1431611904,
         "vowel": "a",
+        "take": 1,
         "text": "あーーー",
         "duration_secs": 1.152,
         "sample_rate": 44100,
         "channels": 1,
         "bits": 16,
-        "pre_post_silence_secs": [
-          0.1,
-          0.1
-        ],
         "voiced_region_secs": 0.952,
-        "median_f0_hz": 272,
+        "median_f0_hz": 255,
         "peak": 1.0,
-        "sha256": "af805980f7728a8314e4714db395fd30fe176eab40fd4ddd433e71fea59d7388",
+        "sha256": "7a8483705c88b9cda4a14f861885f42c39fbe48a6629858b008a6f56dae0e8cf",
         "bytes": 101652
       },
-      "izumi/vowel_i.wav": {
+      "izumi/vowel_a_t2.wav": {
         "voice": "izumi",
         "speaker_id": 1431611904,
-        "vowel": "i",
-        "text": "いーーー",
-        "duration_secs": 1.036,
-        "sample_rate": 44100,
-        "channels": 1,
-        "bits": 16,
-        "pre_post_silence_secs": [
-          0.1,
-          0.1
-        ],
-        "voiced_region_secs": 0.836,
-        "median_f0_hz": 250,
-        "peak": 1.0,
-        "sha256": "a2c2faf46a4486f86789959bad259ff1c21b1e7eea6d217aeb1446598c85f9a2",
-        "bytes": 91412
-      },
-      "izumi/vowel_u.wav": {
-        "voice": "izumi",
-        "speaker_id": 1431611904,
-        "vowel": "u",
-        "text": "うーーー",
-        "duration_secs": 1.024,
-        "sample_rate": 44100,
-        "channels": 1,
-        "bits": 16,
-        "pre_post_silence_secs": [
-          0.1,
-          0.1
-        ],
-        "voiced_region_secs": 0.824,
-        "median_f0_hz": 252,
-        "peak": 1.0,
-        "sha256": "3dea6762ced9365459732e25687495d38a7212450b0867c88c3b5ab7cbe05aeb",
-        "bytes": 90388
-      },
-      "izumi/vowel_e.wav": {
-        "voice": "izumi",
-        "speaker_id": 1431611904,
-        "vowel": "e",
-        "text": "えーーー",
+        "vowel": "a",
+        "take": 2,
+        "text": "あーーー",
         "duration_secs": 1.129,
         "sample_rate": 44100,
         "channels": 1,
         "bits": 16,
-        "pre_post_silence_secs": [
-          0.1,
-          0.1
-        ],
         "voiced_region_secs": 0.929,
-        "median_f0_hz": 266,
+        "median_f0_hz": 261,
         "peak": 1.0,
-        "sha256": "6bc152ec3edd35332e50022c943dd577150812a9d1b139489fac2f8d6f183d0a",
+        "sha256": "87751f0c677a20a69b582c5c09b53611fc6f69ddade8bbdb333aab3c66fdf5cb",
         "bytes": 99604
       },
-      "izumi/vowel_o.wav": {
+      "izumi/vowel_a_t3.wav": {
         "voice": "izumi",
         "speaker_id": 1431611904,
-        "vowel": "o",
-        "text": "おーーー",
+        "vowel": "a",
+        "take": 3,
+        "text": "あーーー",
         "duration_secs": 1.14,
         "sample_rate": 44100,
         "channels": 1,
         "bits": 16,
-        "pre_post_silence_secs": [
-          0.1,
-          0.1
-        ],
         "voiced_region_secs": 0.94,
-        "median_f0_hz": 294,
+        "median_f0_hz": 256,
         "peak": 1.0,
-        "sha256": "bcdcff08fe21618d3d1dda0c4834053e2c15ffefb25d4a028013d02f901bfb68",
+        "sha256": "e1218d50b9806abb2f095640575209addcfb9573838a9d2d96cc3efd8bcdc499",
         "bytes": 100628
       },
-      "fumi/vowel_a.wav": {
-        "voice": "fumi",
-        "speaker_id": 606865152,
-        "vowel": "a",
-        "text": "あーーー",
-        "duration_secs": 0.513,
-        "sample_rate": 44100,
-        "channels": 1,
-        "bits": 16,
-        "pre_post_silence_secs": [
-          0.1,
-          0.1
-        ],
-        "voiced_region_secs": 0.313,
-        "median_f0_hz": 128,
-        "peak": 1.0,
-        "sha256": "b2fadbff821800a84250c86f89d794c8fc6db4030afa6e942bd2ee99e2788d9c",
-        "bytes": 45332
-      },
-      "fumi/vowel_i.wav": {
-        "voice": "fumi",
-        "speaker_id": 606865152,
+      "izumi/vowel_i_t1.wav": {
+        "voice": "izumi",
+        "speaker_id": 1431611904,
         "vowel": "i",
+        "take": 1,
         "text": "いーーー",
-        "duration_secs": 0.513,
+        "duration_secs": 1.071,
         "sample_rate": 44100,
         "channels": 1,
         "bits": 16,
-        "pre_post_silence_secs": [
-          0.1,
-          0.1
-        ],
-        "voiced_region_secs": 0.313,
-        "median_f0_hz": 152,
+        "voiced_region_secs": 0.871,
+        "median_f0_hz": 254,
         "peak": 1.0,
-        "sha256": "dcc719095abd79c5252e3c713b9622bc3a97909365f8b792bbfedea13b94d9bd",
-        "bytes": 45332
+        "sha256": "1e9790b39dbee117c17ff3af0d36fa49523055eaf981603a7bbc18f4ec1059fe",
+        "bytes": 94484
       },
-      "fumi/vowel_u.wav": {
-        "voice": "fumi",
-        "speaker_id": 606865152,
+      "izumi/vowel_i_t2.wav": {
+        "voice": "izumi",
+        "speaker_id": 1431611904,
+        "vowel": "i",
+        "take": 2,
+        "text": "いーーー",
+        "duration_secs": 1.013,
+        "sample_rate": 44100,
+        "channels": 1,
+        "bits": 16,
+        "voiced_region_secs": 0.813,
+        "median_f0_hz": 250,
+        "peak": 1.0,
+        "sha256": "9b70438d7b3f1115d610e7b09e78ff5a3872b0e46e066c720c8e61142b7729f3",
+        "bytes": 89364
+      },
+      "izumi/vowel_i_t3.wav": {
+        "voice": "izumi",
+        "speaker_id": 1431611904,
+        "vowel": "i",
+        "take": 3,
+        "text": "いーーー",
+        "duration_secs": 1.024,
+        "sample_rate": 44100,
+        "channels": 1,
+        "bits": 16,
+        "voiced_region_secs": 0.824,
+        "median_f0_hz": 252,
+        "peak": 1.0,
+        "sha256": "b359be001a208f543a7a028d46a70d205851cca54748fa9bf73443c3b2b9558e",
+        "bytes": 90388
+      },
+      "izumi/vowel_u_t1.wav": {
+        "voice": "izumi",
+        "speaker_id": 1431611904,
         "vowel": "u",
+        "take": 1,
         "text": "うーーー",
-        "duration_secs": 0.49,
+        "duration_secs": 1.094,
         "sample_rate": 44100,
         "channels": 1,
         "bits": 16,
-        "pre_post_silence_secs": [
-          0.1,
-          0.1
-        ],
-        "voiced_region_secs": 0.29,
-        "median_f0_hz": 128,
+        "voiced_region_secs": 0.894,
+        "median_f0_hz": 251,
         "peak": 1.0,
-        "sha256": "a118042e14c1b258042898e803f47abe4daefa8420a7db62c156f107b8312920",
-        "bytes": 43284
+        "sha256": "8dbf333959bd31564c3b2639555d0a40fc5ac88f266a8f110378f510d55210ab",
+        "bytes": 96532
       },
-      "fumi/vowel_e.wav": {
-        "voice": "fumi",
-        "speaker_id": 606865152,
+      "izumi/vowel_u_t2.wav": {
+        "voice": "izumi",
+        "speaker_id": 1431611904,
+        "vowel": "u",
+        "take": 2,
+        "text": "うーーー",
+        "duration_secs": 1.082,
+        "sample_rate": 44100,
+        "channels": 1,
+        "bits": 16,
+        "voiced_region_secs": 0.882,
+        "median_f0_hz": 238,
+        "peak": 1.0,
+        "sha256": "14fdb198f1f9fa51d1da70478270aff9c67d1e790da533a7cb61c646fe94e501",
+        "bytes": 95508
+      },
+      "izumi/vowel_u_t3.wav": {
+        "voice": "izumi",
+        "speaker_id": 1431611904,
+        "vowel": "u",
+        "take": 3,
+        "text": "うーーー",
+        "duration_secs": 1.094,
+        "sample_rate": 44100,
+        "channels": 1,
+        "bits": 16,
+        "voiced_region_secs": 0.894,
+        "median_f0_hz": 246,
+        "peak": 1.0,
+        "sha256": "959095330fc14d201df3a04c283c099fc10538c041c92679920805c95a358d6d",
+        "bytes": 96532
+      },
+      "izumi/vowel_e_t1.wav": {
+        "voice": "izumi",
+        "speaker_id": 1431611904,
         "vowel": "e",
+        "take": 1,
         "text": "えーーー",
-        "duration_secs": 0.548,
-        "sample_rate": 44100,
-        "channels": 1,
-        "bits": 16,
-        "pre_post_silence_secs": [
-          0.1,
-          0.1
-        ],
-        "voiced_region_secs": 0.348,
-        "median_f0_hz": 154,
-        "peak": 1.0,
-        "sha256": "769a4af3ee91110a455308ad11c6f9ec34c1028efac020f050411ad0414bc7f5",
-        "bytes": 48404
-      },
-      "fumi/vowel_o.wav": {
-        "voice": "fumi",
-        "speaker_id": 606865152,
-        "vowel": "o",
-        "text": "おーーー",
-        "duration_secs": 0.548,
-        "sample_rate": 44100,
-        "channels": 1,
-        "bits": 16,
-        "pre_post_silence_secs": [
-          0.1,
-          0.1
-        ],
-        "voiced_region_secs": 0.348,
-        "median_f0_hz": 141,
-        "peak": 1.0,
-        "sha256": "ecab2c374a11dc4318a120ccf4263094b2c7a0606f09bf1bace3e1f4dd53e34e",
-        "bytes": 48404
-      },
-      "hana/vowel_a.wav": {
-        "voice": "hana",
-        "speaker_id": 1325133120,
-        "vowel": "a",
-        "text": "あーーー",
         "duration_secs": 1.106,
         "sample_rate": 44100,
         "channels": 1,
         "bits": 16,
-        "pre_post_silence_secs": [
-          0.1,
-          0.1
-        ],
         "voiced_region_secs": 0.906,
-        "median_f0_hz": 235,
+        "median_f0_hz": 266,
         "peak": 1.0,
-        "sha256": "5d19cd85bb43f938b1ec4060d56cc9c973f84a3912222f853cde0a16fcd3f974",
-        "bytes": 97554
+        "sha256": "f92266a737407ffcb89949439ec0c1ac46d7fabb179dc339c4d196ef20e3d46d",
+        "bytes": 97556
       },
-      "hana/vowel_i.wav": {
+      "izumi/vowel_e_t2.wav": {
+        "voice": "izumi",
+        "speaker_id": 1431611904,
+        "vowel": "e",
+        "take": 2,
+        "text": "えーーー",
+        "duration_secs": 1.164,
+        "sample_rate": 44100,
+        "channels": 1,
+        "bits": 16,
+        "voiced_region_secs": 0.964,
+        "median_f0_hz": 265,
+        "peak": 1.0,
+        "sha256": "05e361fe4f5cc57e87f05e2baa8011f3332e2bbdcea81538c6a3fd0d7311a072",
+        "bytes": 102676
+      },
+      "izumi/vowel_e_t3.wav": {
+        "voice": "izumi",
+        "speaker_id": 1431611904,
+        "vowel": "e",
+        "take": 3,
+        "text": "えーーー",
+        "duration_secs": 1.14,
+        "sample_rate": 44100,
+        "channels": 1,
+        "bits": 16,
+        "voiced_region_secs": 0.94,
+        "median_f0_hz": 264,
+        "peak": 1.0,
+        "sha256": "5cd52d135ee10b904a51cbada7b42bffd087068d6ed83f9efdeb103b54e5351f",
+        "bytes": 100628
+      },
+      "izumi/vowel_o_t1.wav": {
+        "voice": "izumi",
+        "speaker_id": 1431611904,
+        "vowel": "o",
+        "take": 1,
+        "text": "おーーー",
+        "duration_secs": 1.048,
+        "sample_rate": 44100,
+        "channels": 1,
+        "bits": 16,
+        "voiced_region_secs": 0.848,
+        "median_f0_hz": 296,
+        "peak": 1.0,
+        "sha256": "6b821d166c9bb70f485bfb202bbfdc303a2d149c551ceb28f256fff523aa24ec",
+        "bytes": 92436
+      },
+      "izumi/vowel_o_t2.wav": {
+        "voice": "izumi",
+        "speaker_id": 1431611904,
+        "vowel": "o",
+        "take": 2,
+        "text": "おーーー",
+        "duration_secs": 1.082,
+        "sample_rate": 44100,
+        "channels": 1,
+        "bits": 16,
+        "voiced_region_secs": 0.882,
+        "median_f0_hz": 296,
+        "peak": 1.0,
+        "sha256": "633e8410f00bb219a5b615fbfa2288ac6151d6f6c917be390bad235f12983e59",
+        "bytes": 95508
+      },
+      "izumi/vowel_o_t3.wav": {
+        "voice": "izumi",
+        "speaker_id": 1431611904,
+        "vowel": "o",
+        "take": 3,
+        "text": "おーーー",
+        "duration_secs": 1.036,
+        "sample_rate": 44100,
+        "channels": 1,
+        "bits": 16,
+        "voiced_region_secs": 0.836,
+        "median_f0_hz": 272,
+        "peak": 1.0,
+        "sha256": "00eec16562ab18c354f5188ad956691141036b987ee51ef0a7730a1daea65859",
+        "bytes": 91412
+      },
+      "fumi/vowel_a_t1.wav": {
+        "voice": "fumi",
+        "speaker_id": 606865152,
+        "vowel": "a",
+        "take": 1,
+        "text": "あーーー",
+        "duration_secs": 0.502,
+        "sample_rate": 44100,
+        "channels": 1,
+        "bits": 16,
+        "voiced_region_secs": 0.302,
+        "median_f0_hz": 124,
+        "peak": 1.0,
+        "sha256": "172f7be15b816fc868db136128517bfd14073825d358d9c5f956a90fa9d23096",
+        "bytes": 44308
+      },
+      "fumi/vowel_a_t2.wav": {
+        "voice": "fumi",
+        "speaker_id": 606865152,
+        "vowel": "a",
+        "take": 2,
+        "text": "あーーー",
+        "duration_secs": 0.502,
+        "sample_rate": 44100,
+        "channels": 1,
+        "bits": 16,
+        "voiced_region_secs": 0.302,
+        "median_f0_hz": 123,
+        "peak": 1.0,
+        "sha256": "46c2635015095ce6ad1d94b0434118b193ff14d2b52493058d27af83a8aa1f49",
+        "bytes": 44308
+      },
+      "fumi/vowel_a_t3.wav": {
+        "voice": "fumi",
+        "speaker_id": 606865152,
+        "vowel": "a",
+        "take": 3,
+        "text": "あーーー",
+        "duration_secs": 0.502,
+        "sample_rate": 44100,
+        "channels": 1,
+        "bits": 16,
+        "voiced_region_secs": 0.302,
+        "median_f0_hz": 125,
+        "peak": 1.0,
+        "sha256": "1d9da9ed9acc0c0f2bda92835d20cf268ccab6fb7e3117a6d3490a3eafc731b5",
+        "bytes": 44308
+      },
+      "fumi/vowel_i_t1.wav": {
+        "voice": "fumi",
+        "speaker_id": 606865152,
+        "vowel": "i",
+        "take": 1,
+        "text": "いーーー",
+        "duration_secs": 0.525,
+        "sample_rate": 44100,
+        "channels": 1,
+        "bits": 16,
+        "voiced_region_secs": 0.325,
+        "median_f0_hz": 148,
+        "peak": 1.0,
+        "sha256": "a1fc7041bc542697f06adcf5904b9d49f10900415e452c98870a6581fa4ea08b",
+        "bytes": 46356
+      },
+      "fumi/vowel_i_t2.wav": {
+        "voice": "fumi",
+        "speaker_id": 606865152,
+        "vowel": "i",
+        "take": 2,
+        "text": "いーーー",
+        "duration_secs": 0.525,
+        "sample_rate": 44100,
+        "channels": 1,
+        "bits": 16,
+        "voiced_region_secs": 0.325,
+        "median_f0_hz": 142,
+        "peak": 1.0,
+        "sha256": "df56ca8e5a6fddd8596f0b8f6a074e4ca4f11720d91f1ea161db1b141fe17c57",
+        "bytes": 46356
+      },
+      "fumi/vowel_i_t3.wav": {
+        "voice": "fumi",
+        "speaker_id": 606865152,
+        "vowel": "i",
+        "take": 3,
+        "text": "いーーー",
+        "duration_secs": 0.525,
+        "sample_rate": 44100,
+        "channels": 1,
+        "bits": 16,
+        "voiced_region_secs": 0.325,
+        "median_f0_hz": 149,
+        "peak": 1.0,
+        "sha256": "174704cac1707f5e3a5c7e021bc49c9055f9c17f05e850059f630f8a4c26c430",
+        "bytes": 46356
+      },
+      "fumi/vowel_u_t1.wav": {
+        "voice": "fumi",
+        "speaker_id": 606865152,
+        "vowel": "u",
+        "take": 1,
+        "text": "うーーー",
+        "duration_secs": 0.502,
+        "sample_rate": 44100,
+        "channels": 1,
+        "bits": 16,
+        "voiced_region_secs": 0.302,
+        "median_f0_hz": 131,
+        "peak": 1.0,
+        "sha256": "80828c60ae99a98924c9803be137aac47fa583fa956b47716217b6c1898a6c92",
+        "bytes": 44308
+      },
+      "fumi/vowel_u_t2.wav": {
+        "voice": "fumi",
+        "speaker_id": 606865152,
+        "vowel": "u",
+        "take": 2,
+        "text": "うーーー",
+        "duration_secs": 0.525,
+        "sample_rate": 44100,
+        "channels": 1,
+        "bits": 16,
+        "voiced_region_secs": 0.325,
+        "median_f0_hz": 125,
+        "peak": 1.0,
+        "sha256": "94a207d8e59cdc5a3f588f77f179560536cf68fe463d54b11a24791451d22fa1",
+        "bytes": 46356
+      },
+      "fumi/vowel_u_t3.wav": {
+        "voice": "fumi",
+        "speaker_id": 606865152,
+        "vowel": "u",
+        "take": 3,
+        "text": "うーーー",
+        "duration_secs": 0.502,
+        "sample_rate": 44100,
+        "channels": 1,
+        "bits": 16,
+        "voiced_region_secs": 0.302,
+        "median_f0_hz": 129,
+        "peak": 1.0,
+        "sha256": "09375c7840cf3ed509379bc8b88c279017a836afc548e9ae9cb0519ec380919e",
+        "bytes": 44308
+      },
+      "fumi/vowel_e_t1.wav": {
+        "voice": "fumi",
+        "speaker_id": 606865152,
+        "vowel": "e",
+        "take": 1,
+        "text": "えーーー",
+        "duration_secs": 0.56,
+        "sample_rate": 44100,
+        "channels": 1,
+        "bits": 16,
+        "voiced_region_secs": 0.36,
+        "median_f0_hz": 154,
+        "peak": 1.0,
+        "sha256": "eebb2e958879c67d62969e10e8d3b6849bce327affaeb2e74b38df4b5f8f7b68",
+        "bytes": 49428
+      },
+      "fumi/vowel_e_t2.wav": {
+        "voice": "fumi",
+        "speaker_id": 606865152,
+        "vowel": "e",
+        "take": 2,
+        "text": "えーーー",
+        "duration_secs": 0.537,
+        "sample_rate": 44100,
+        "channels": 1,
+        "bits": 16,
+        "voiced_region_secs": 0.337,
+        "median_f0_hz": 147,
+        "peak": 1.0,
+        "sha256": "4c91851d54ab5cd68f56a11e08e0d29181199c9f70a9d1755f275d7247c4adcd",
+        "bytes": 47380
+      },
+      "fumi/vowel_e_t3.wav": {
+        "voice": "fumi",
+        "speaker_id": 606865152,
+        "vowel": "e",
+        "take": 3,
+        "text": "えーーー",
+        "duration_secs": 0.537,
+        "sample_rate": 44100,
+        "channels": 1,
+        "bits": 16,
+        "voiced_region_secs": 0.337,
+        "median_f0_hz": 153,
+        "peak": 1.0,
+        "sha256": "d5eff01385c02e74ddabc6aa57309046fef2f64be41320c42b066a275cda0f7e",
+        "bytes": 47380
+      },
+      "fumi/vowel_o_t1.wav": {
+        "voice": "fumi",
+        "speaker_id": 606865152,
+        "vowel": "o",
+        "take": 1,
+        "text": "おーーー",
+        "duration_secs": 0.537,
+        "sample_rate": 44100,
+        "channels": 1,
+        "bits": 16,
+        "voiced_region_secs": 0.337,
+        "median_f0_hz": 147,
+        "peak": 1.0,
+        "sha256": "7db26bf39f32ce1cf4da7db5d31e4216aa97868336af0734939edec4f24b4ea0",
+        "bytes": 47380
+      },
+      "fumi/vowel_o_t2.wav": {
+        "voice": "fumi",
+        "speaker_id": 606865152,
+        "vowel": "o",
+        "take": 2,
+        "text": "おーーー",
+        "duration_secs": 0.537,
+        "sample_rate": 44100,
+        "channels": 1,
+        "bits": 16,
+        "voiced_region_secs": 0.337,
+        "median_f0_hz": 147,
+        "peak": 1.0,
+        "sha256": "ebf7241b06dbadc453afe33c109c0f85f67308726ee91fdc96c61a4da7eb84be",
+        "bytes": 47380
+      },
+      "fumi/vowel_o_t3.wav": {
+        "voice": "fumi",
+        "speaker_id": 606865152,
+        "vowel": "o",
+        "take": 3,
+        "text": "おーーー",
+        "duration_secs": 0.502,
+        "sample_rate": 44100,
+        "channels": 1,
+        "bits": 16,
+        "voiced_region_secs": 0.302,
+        "median_f0_hz": 140,
+        "peak": 1.0,
+        "sha256": "fa373d8586b1deb8998391e46585ccda77f792be6b0db8bd3bf497fc5b6f959c",
+        "bytes": 44308
+      },
+      "hana/vowel_a_t1.wav": {
+        "voice": "hana",
+        "speaker_id": 1325133120,
+        "vowel": "a",
+        "take": 1,
+        "text": "あーーー",
+        "duration_secs": 1.361,
+        "sample_rate": 44100,
+        "channels": 1,
+        "bits": 16,
+        "voiced_region_secs": 1.161,
+        "median_f0_hz": 248,
+        "peak": 1.0,
+        "sha256": "073a2b44dbb87a285d307f93d49acb18af8ddce9545b6f50c8ef0eda9e49f418",
+        "bytes": 120082
+      },
+      "hana/vowel_a_t2.wav": {
+        "voice": "hana",
+        "speaker_id": 1325133120,
+        "vowel": "a",
+        "take": 2,
+        "text": "あーーー",
+        "duration_secs": 1.384,
+        "sample_rate": 44100,
+        "channels": 1,
+        "bits": 16,
+        "voiced_region_secs": 1.184,
+        "median_f0_hz": 244,
+        "peak": 1.0,
+        "sha256": "d9ffcbb6e3e46780f0be4cbb76b197e1b43c794fb6178d8eccb65e3ccab0bf7e",
+        "bytes": 122130
+      },
+      "hana/vowel_a_t3.wav": {
+        "voice": "hana",
+        "speaker_id": 1325133120,
+        "vowel": "a",
+        "take": 3,
+        "text": "あーーー",
+        "duration_secs": 1.384,
+        "sample_rate": 44100,
+        "channels": 1,
+        "bits": 16,
+        "voiced_region_secs": 1.184,
+        "median_f0_hz": 248,
+        "peak": 1.0,
+        "sha256": "86d82e18cbb3b2d5ef8165a9f07593bf5cc04e4c9c06af2245e37f7fea3c003d",
+        "bytes": 122130
+      },
+      "hana/vowel_i_t1.wav": {
         "voice": "hana",
         "speaker_id": 1325133120,
         "vowel": "i",
+        "take": 1,
         "text": "いーーー",
-        "duration_secs": 1.233,
+        "duration_secs": 1.28,
         "sample_rate": 44100,
         "channels": 1,
         "bits": 16,
-        "pre_post_silence_secs": [
-          0.1,
-          0.1
-        ],
-        "voiced_region_secs": 1.033,
-        "median_f0_hz": 383,
+        "voiced_region_secs": 1.08,
+        "median_f0_hz": 309,
         "peak": 1.0,
-        "sha256": "0d85906262c21414422cf7045695961088d8d7f19cf05657bdb120969fc3f566",
-        "bytes": 108818
+        "sha256": "695ce5f38bcbe04bb5a7e6cf1c37ef5dd18184a431f7da0af0d765db6976d353",
+        "bytes": 112914
       },
-      "hana/vowel_u.wav": {
+      "hana/vowel_i_t2.wav": {
+        "voice": "hana",
+        "speaker_id": 1325133120,
+        "vowel": "i",
+        "take": 2,
+        "text": "いーーー",
+        "duration_secs": 1.268,
+        "sample_rate": 44100,
+        "channels": 1,
+        "bits": 16,
+        "voiced_region_secs": 1.068,
+        "median_f0_hz": 228,
+        "peak": 1.0,
+        "sha256": "b234926cc57e0a42ffdf23e4d74ccb70b5aa314d9f51698cd3b582fc3e9efa15",
+        "bytes": 111890
+      },
+      "hana/vowel_i_t3.wav": {
+        "voice": "hana",
+        "speaker_id": 1325133120,
+        "vowel": "i",
+        "take": 3,
+        "text": "いーーー",
+        "duration_secs": 1.187,
+        "sample_rate": 44100,
+        "channels": 1,
+        "bits": 16,
+        "voiced_region_secs": 0.987,
+        "median_f0_hz": 242,
+        "peak": 1.0,
+        "sha256": "4af4d36a5fdfb048158724fbf30c26c044b6ec2092075a002a548918d7ed5a35",
+        "bytes": 104722
+      },
+      "hana/vowel_u_t1.wav": {
         "voice": "hana",
         "speaker_id": 1325133120,
         "vowel": "u",
+        "take": 1,
         "text": "うーーー",
-        "duration_secs": 1.315,
+        "duration_secs": 1.303,
         "sample_rate": 44100,
         "channels": 1,
         "bits": 16,
-        "pre_post_silence_secs": [
-          0.1,
-          0.1
-        ],
-        "voiced_region_secs": 1.115,
-        "median_f0_hz": 308,
+        "voiced_region_secs": 1.103,
+        "median_f0_hz": 283,
         "peak": 1.0,
-        "sha256": "4de64b49b164eb8d961a37e0947612d7fe91b5d3f887052a914130fdeb54b9fa",
-        "bytes": 115986
+        "sha256": "e4f193479e81c79677e6fc5dc52cc6f8e4ada72fec66bda11377ce8daf4f0c2e",
+        "bytes": 114962
       },
-      "hana/vowel_e.wav": {
+      "hana/vowel_u_t2.wav": {
+        "voice": "hana",
+        "speaker_id": 1325133120,
+        "vowel": "u",
+        "take": 2,
+        "text": "うーーー",
+        "duration_secs": 1.349,
+        "sample_rate": 44100,
+        "channels": 1,
+        "bits": 16,
+        "voiced_region_secs": 1.149,
+        "median_f0_hz": 298,
+        "peak": 1.0,
+        "sha256": "12bd4ac327e9a7fc32d71ca8c213c3e230051dda242a3f0b07c3b64cb55406d3",
+        "bytes": 119058
+      },
+      "hana/vowel_u_t3.wav": {
+        "voice": "hana",
+        "speaker_id": 1325133120,
+        "vowel": "u",
+        "take": 3,
+        "text": "うーーー",
+        "duration_secs": 1.28,
+        "sample_rate": 44100,
+        "channels": 1,
+        "bits": 16,
+        "voiced_region_secs": 1.08,
+        "median_f0_hz": 267,
+        "peak": 1.0,
+        "sha256": "026b79840bad541a4786b72fb86c312924fae6ca7f06c203ab5b12e9baacdb31",
+        "bytes": 112914
+      },
+      "hana/vowel_e_t1.wav": {
         "voice": "hana",
         "speaker_id": 1325133120,
         "vowel": "e",
+        "take": 1,
         "text": "えーーー",
-        "duration_secs": 1.21,
+        "duration_secs": 1.28,
         "sample_rate": 44100,
         "channels": 1,
         "bits": 16,
-        "pre_post_silence_secs": [
-          0.1,
-          0.1
-        ],
-        "voiced_region_secs": 1.01,
-        "median_f0_hz": 371,
+        "voiced_region_secs": 1.08,
+        "median_f0_hz": 214,
         "peak": 1.0,
-        "sha256": "e7607b4383a52525ab92b20364ec825e23fd842daeb2b3eff4de5bb1a8ef5524",
-        "bytes": 106770
+        "sha256": "5289fe639e1fb05f3a503f83407d5efeef0fe1f61ab4d86aecc187bc0cecab7e",
+        "bytes": 112914
       },
-      "hana/vowel_o.wav": {
+      "hana/vowel_e_t2.wav": {
+        "voice": "hana",
+        "speaker_id": 1325133120,
+        "vowel": "e",
+        "take": 2,
+        "text": "えーーー",
+        "duration_secs": 1.268,
+        "sample_rate": 44100,
+        "channels": 1,
+        "bits": 16,
+        "voiced_region_secs": 1.068,
+        "median_f0_hz": 218,
+        "peak": 1.0,
+        "sha256": "80a7e2c317fc493683d456f01ef719c7f42ba84bf8dd5ec0f7b347ea19384393",
+        "bytes": 111890
+      },
+      "hana/vowel_e_t3.wav": {
+        "voice": "hana",
+        "speaker_id": 1325133120,
+        "vowel": "e",
+        "take": 3,
+        "text": "えーーー",
+        "duration_secs": 1.222,
+        "sample_rate": 44100,
+        "channels": 1,
+        "bits": 16,
+        "voiced_region_secs": 1.022,
+        "median_f0_hz": 345,
+        "peak": 1.0,
+        "sha256": "5ebca18bcf7facb89bbd9d19968b836beb16c0d250eaabf33017e350f5f63a35",
+        "bytes": 107794
+      },
+      "hana/vowel_o_t1.wav": {
         "voice": "hana",
         "speaker_id": 1325133120,
         "vowel": "o",
+        "take": 1,
         "text": "おーーー",
-        "duration_secs": 1.089,
+        "duration_secs": 1.063,
         "sample_rate": 44100,
         "channels": 1,
         "bits": 16,
-        "pre_post_silence_secs": [
-          0.1,
-          0.1
-        ],
-        "voiced_region_secs": 0.889,
-        "median_f0_hz": 278,
+        "voiced_region_secs": 0.863,
+        "median_f0_hz": 266,
         "peak": 1.0,
-        "sha256": "865d4b30c73266f2fbdb20d0509bd85000ecad33c8cf680d351e6880125e3497",
-        "bytes": 96106
+        "sha256": "080afc5d00d1d98666011e24399ce33e30fb292712487b19d3ea72e21c438b38",
+        "bytes": 93788
       },
-      "nagi/vowel_a.wav": {
+      "hana/vowel_o_t2.wav": {
+        "voice": "hana",
+        "speaker_id": 1325133120,
+        "vowel": "o",
+        "take": 2,
+        "text": "おーーー",
+        "duration_secs": 1.361,
+        "sample_rate": 44100,
+        "channels": 1,
+        "bits": 16,
+        "voiced_region_secs": 1.161,
+        "median_f0_hz": 271,
+        "peak": 1.0,
+        "sha256": "f2cf5d7135cc77dd052049b230ea19f4663d96999066afb4b54224d86662a40c",
+        "bytes": 120082
+      },
+      "hana/vowel_o_t3.wav": {
+        "voice": "hana",
+        "speaker_id": 1325133120,
+        "vowel": "o",
+        "take": 3,
+        "text": "おーーー",
+        "duration_secs": 1.256,
+        "sample_rate": 44100,
+        "channels": 1,
+        "bits": 16,
+        "voiced_region_secs": 1.056,
+        "median_f0_hz": 314,
+        "peak": 1.0,
+        "sha256": "2c3ddc6633c4c6e5170a374ad222f8f255c39f4e46a397d04457435aaf9e6918",
+        "bytes": 110866
+      },
+      "nagi/vowel_a_t1.wav": {
         "voice": "nagi",
         "speaker_id": 317489376,
         "vowel": "a",
+        "take": 1,
+        "text": "あーーー",
+        "duration_secs": 0.92,
+        "sample_rate": 44100,
+        "channels": 1,
+        "bits": 16,
+        "voiced_region_secs": 0.72,
+        "median_f0_hz": 231,
+        "peak": 1.0,
+        "sha256": "efadccf070fa6b94f273e2ef969e8b0a0fa81c1346e8f9bbf3f0f1da903449aa",
+        "bytes": 81170
+      },
+      "nagi/vowel_a_t2.wav": {
+        "voice": "nagi",
+        "speaker_id": 317489376,
+        "vowel": "a",
+        "take": 2,
+        "text": "あーーー",
+        "duration_secs": 0.966,
+        "sample_rate": 44100,
+        "channels": 1,
+        "bits": 16,
+        "voiced_region_secs": 0.766,
+        "median_f0_hz": 230,
+        "peak": 1.0,
+        "sha256": "e8ee2767ffd777d9a3643e1945aa201ebe6bf41a61e4fe1cc326913a94cb27fa",
+        "bytes": 85268
+      },
+      "nagi/vowel_a_t3.wav": {
+        "voice": "nagi",
+        "speaker_id": 317489376,
+        "vowel": "a",
+        "take": 3,
         "text": "あーーー",
         "duration_secs": 0.908,
         "sample_rate": 44100,
         "channels": 1,
         "bits": 16,
-        "pre_post_silence_secs": [
-          0.1,
-          0.1
-        ],
         "voiced_region_secs": 0.708,
         "median_f0_hz": 230,
         "peak": 1.0,
-        "sha256": "5d6e6624789db5562ff093da3844780954c472803ded72385c04fa4a50e68d5c",
-        "bytes": 80134
+        "sha256": "850bc3d1bcb225db358e8d48d1792d4ba21bb7c763a750aed48d8b494d41045e",
+        "bytes": 80148
       },
-      "nagi/vowel_i.wav": {
+      "nagi/vowel_i_t1.wav": {
         "voice": "nagi",
         "speaker_id": 317489376,
         "vowel": "i",
+        "take": 1,
         "text": "いーーー",
-        "duration_secs": 0.873,
-        "sample_rate": 44100,
-        "channels": 1,
-        "bits": 16,
-        "pre_post_silence_secs": [
-          0.1,
-          0.1
-        ],
-        "voiced_region_secs": 0.673,
-        "median_f0_hz": 230,
-        "peak": 1.0,
-        "sha256": "44a575e8350650a82bc614f1de4ba4a5cd99f15a6a8b2ca165263a1f3da7fbaf",
-        "bytes": 77076
-      },
-      "nagi/vowel_u.wav": {
-        "voice": "nagi",
-        "speaker_id": 317489376,
-        "vowel": "u",
-        "text": "うーーー",
-        "duration_secs": 0.92,
-        "sample_rate": 44100,
-        "channels": 1,
-        "bits": 16,
-        "pre_post_silence_secs": [
-          0.1,
-          0.1
-        ],
-        "voiced_region_secs": 0.72,
-        "median_f0_hz": 251,
-        "peak": 1.0,
-        "sha256": "cd3bc5d40046c83da115acfde6c92d3f49040a71c3b398fd17a7d2cd219becbb",
-        "bytes": 81172
-      },
-      "nagi/vowel_e.wav": {
-        "voice": "nagi",
-        "speaker_id": 317489376,
-        "vowel": "e",
-        "text": "えーーー",
         "duration_secs": 0.931,
         "sample_rate": 44100,
         "channels": 1,
         "bits": 16,
-        "pre_post_silence_secs": [
-          0.1,
-          0.1
-        ],
         "voiced_region_secs": 0.731,
-        "median_f0_hz": 258,
+        "median_f0_hz": 237,
         "peak": 1.0,
-        "sha256": "f0611cc342f9f538c87c9ddf6e442710424e08725e980f35a4874a26f53d79d1",
+        "sha256": "67636f11d80394d8d74ca154a84af69f82ebaf862f00377f80c1f5c8dcc62238",
         "bytes": 82196
       },
-      "nagi/vowel_o.wav": {
+      "nagi/vowel_i_t2.wav": {
         "voice": "nagi",
         "speaker_id": 317489376,
-        "vowel": "o",
-        "text": "おーーー",
-        "duration_secs": 0.885,
+        "vowel": "i",
+        "take": 2,
+        "text": "いーーー",
+        "duration_secs": 1.001,
         "sample_rate": 44100,
         "channels": 1,
         "bits": 16,
-        "pre_post_silence_secs": [
-          0.1,
-          0.1
-        ],
-        "voiced_region_secs": 0.685,
-        "median_f0_hz": 231,
+        "voiced_region_secs": 0.801,
+        "median_f0_hz": 215,
         "peak": 1.0,
-        "sha256": "a3ef2bd982129864d426589de9e1714484c5374d58db68bc710593611f68fff7",
-        "bytes": 78100
+        "sha256": "786f6d34710ba74f156c0c29b46f331d2c55dd53e602c95eb74727af685b0303",
+        "bytes": 88340
+      },
+      "nagi/vowel_i_t3.wav": {
+        "voice": "nagi",
+        "speaker_id": 317489376,
+        "vowel": "i",
+        "take": 3,
+        "text": "いーーー",
+        "duration_secs": 0.908,
+        "sample_rate": 44100,
+        "channels": 1,
+        "bits": 16,
+        "voiced_region_secs": 0.708,
+        "median_f0_hz": 244,
+        "peak": 1.0,
+        "sha256": "14a3092076dacf383b63647e88644cd239287cac9168da49bba0a7a7451647a8",
+        "bytes": 80146
+      },
+      "nagi/vowel_u_t1.wav": {
+        "voice": "nagi",
+        "speaker_id": 317489376,
+        "vowel": "u",
+        "take": 1,
+        "text": "うーーー",
+        "duration_secs": 0.908,
+        "sample_rate": 44100,
+        "channels": 1,
+        "bits": 16,
+        "voiced_region_secs": 0.708,
+        "median_f0_hz": 246,
+        "peak": 1.0,
+        "sha256": "e29d1aa9a6c81801da5593f1b800b5de762cf814700da30a50c2c6d138b5ea7f",
+        "bytes": 80148
+      },
+      "nagi/vowel_u_t2.wav": {
+        "voice": "nagi",
+        "speaker_id": 317489376,
+        "vowel": "u",
+        "take": 2,
+        "text": "うーーー",
+        "duration_secs": 0.966,
+        "sample_rate": 44100,
+        "channels": 1,
+        "bits": 16,
+        "voiced_region_secs": 0.766,
+        "median_f0_hz": 238,
+        "peak": 1.0,
+        "sha256": "998ec52f0d0810ed305eb96cca84f3ac107ab5dfc26383a2d216a099451c35d0",
+        "bytes": 85266
+      },
+      "nagi/vowel_u_t3.wav": {
+        "voice": "nagi",
+        "speaker_id": 317489376,
+        "vowel": "u",
+        "take": 3,
+        "text": "うーーー",
+        "duration_secs": 0.873,
+        "sample_rate": 44100,
+        "channels": 1,
+        "bits": 16,
+        "voiced_region_secs": 0.673,
+        "median_f0_hz": 240,
+        "peak": 1.0,
+        "sha256": "08b1161ba4d89612711005bf7345a19272a6603396956f5b004a124dabc2ade5",
+        "bytes": 77076
+      },
+      "nagi/vowel_e_t1.wav": {
+        "voice": "nagi",
+        "speaker_id": 317489376,
+        "vowel": "e",
+        "take": 1,
+        "text": "えーーー",
+        "duration_secs": 1.013,
+        "sample_rate": 44100,
+        "channels": 1,
+        "bits": 16,
+        "voiced_region_secs": 0.813,
+        "median_f0_hz": 246,
+        "peak": 1.0,
+        "sha256": "eb03954c0e8fe18f42abdaaff63325ebbfe927b3f760b28b21cb3c80327da9db",
+        "bytes": 89362
+      },
+      "nagi/vowel_e_t2.wav": {
+        "voice": "nagi",
+        "speaker_id": 317489376,
+        "vowel": "e",
+        "take": 2,
+        "text": "えーーー",
+        "duration_secs": 0.966,
+        "sample_rate": 44100,
+        "channels": 1,
+        "bits": 16,
+        "voiced_region_secs": 0.766,
+        "median_f0_hz": 228,
+        "peak": 1.0,
+        "sha256": "de6ca0d7459d7949bd236ed50a7d14e87f2ef290d20c46d330f66aa388851a7e",
+        "bytes": 85268
+      },
+      "nagi/vowel_e_t3.wav": {
+        "voice": "nagi",
+        "speaker_id": 317489376,
+        "vowel": "e",
+        "take": 3,
+        "text": "えーーー",
+        "duration_secs": 0.989,
+        "sample_rate": 44100,
+        "channels": 1,
+        "bits": 16,
+        "voiced_region_secs": 0.789,
+        "median_f0_hz": 252,
+        "peak": 1.0,
+        "sha256": "00218bb69eeb21a67bf615beee3374f2dbc821031db6c101fbe48263073b2dad",
+        "bytes": 87316
+      },
+      "nagi/vowel_o_t1.wav": {
+        "voice": "nagi",
+        "speaker_id": 317489376,
+        "vowel": "o",
+        "take": 1,
+        "text": "おーーー",
+        "duration_secs": 0.92,
+        "sample_rate": 44100,
+        "channels": 1,
+        "bits": 16,
+        "voiced_region_secs": 0.72,
+        "median_f0_hz": 213,
+        "peak": 1.0,
+        "sha256": "fe3a72d62db49c76e4b429879826995d2cef54d23b9f8fe275dfb274c9bb76d3",
+        "bytes": 81172
+      },
+      "nagi/vowel_o_t2.wav": {
+        "voice": "nagi",
+        "speaker_id": 317489376,
+        "vowel": "o",
+        "take": 2,
+        "text": "おーーー",
+        "duration_secs": 0.908,
+        "sample_rate": 44100,
+        "channels": 1,
+        "bits": 16,
+        "voiced_region_secs": 0.708,
+        "median_f0_hz": 238,
+        "peak": 1.0,
+        "sha256": "56889d3d4b6955405214b392000912ee921015f630caffdf99b92906485d8b40",
+        "bytes": 80148
+      },
+      "nagi/vowel_o_t3.wav": {
+        "voice": "nagi",
+        "speaker_id": 317489376,
+        "vowel": "o",
+        "take": 3,
+        "text": "おーーー",
+        "duration_secs": 0.92,
+        "sample_rate": 44100,
+        "channels": 1,
+        "bits": 16,
+        "voiced_region_secs": 0.72,
+        "median_f0_hz": 209,
+        "peak": 1.0,
+        "sha256": "277a19cc8938ef4fb45d0b1a6386d5601a8738746d96dfc873f8300576a02b05",
+        "bytes": 81172
       }
     },
     "qc_note": "F1 values below come from a quick LPC QC run (order 16, 14.7 kHz, 80 ms frames, Levinson-Durbin + Durand-Kerner). Indicative only: F2 from that run is unstable because F2/F3 merge in these voices, which is exactly what the real tool has to solve.",
@@ -1460,6 +2040,403 @@
         "u": 386,
         "e": 607,
         "o": 605
+      }
+    },
+    "takes_per_vowel": 3,
+    "naming": "vowel_<vowel>_t<1..3>.wav",
+    "aggregate": {
+      "izumi/a": {
+        "files": 3,
+        "duration_secs": {
+          "mean": 1.14,
+          "sd": 0.012
+        },
+        "median_f0_hz": {
+          "mean": 257,
+          "spread": "255-261"
+        },
+        "qc_f1_hz": {
+          "mean": 1019,
+          "sd": 7.0,
+          "estimates": [
+            1026,
+            1019,
+            1012
+          ]
+        }
+      },
+      "izumi/i": {
+        "files": 3,
+        "duration_secs": {
+          "mean": 1.036,
+          "sd": 0.031
+        },
+        "median_f0_hz": {
+          "mean": 252,
+          "spread": "250-254"
+        },
+        "qc_f1_hz": {
+          "mean": 341,
+          "sd": 22.9,
+          "estimates": [
+            359,
+            315,
+            348
+          ]
+        }
+      },
+      "izumi/u": {
+        "files": 3,
+        "duration_secs": {
+          "mean": 1.09,
+          "sd": 0.007
+        },
+        "median_f0_hz": {
+          "mean": 245,
+          "spread": "238-251"
+        },
+        "qc_f1_hz": {
+          "mean": 307,
+          "sd": 30.1,
+          "estimates": [
+            273,
+            316,
+            331
+          ]
+        }
+      },
+      "izumi/e": {
+        "files": 3,
+        "duration_secs": {
+          "mean": 1.137,
+          "sd": 0.029
+        },
+        "median_f0_hz": {
+          "mean": 265,
+          "spread": "264-266"
+        },
+        "qc_f1_hz": {
+          "mean": 604,
+          "sd": 56.3,
+          "estimates": [
+            646,
+            626,
+            540
+          ]
+        }
+      },
+      "izumi/o": {
+        "files": 3,
+        "duration_secs": {
+          "mean": 1.055,
+          "sd": 0.024
+        },
+        "median_f0_hz": {
+          "mean": 288,
+          "spread": "272-296"
+        },
+        "qc_f1_hz": {
+          "mean": 538,
+          "sd": 33.9,
+          "estimates": [
+            544,
+            501,
+            568
+          ]
+        }
+      },
+      "fumi/a": {
+        "files": 3,
+        "duration_secs": {
+          "mean": 0.502,
+          "sd": 0.0
+        },
+        "median_f0_hz": {
+          "mean": 124,
+          "spread": "123-125"
+        },
+        "qc_f1_hz": {
+          "mean": 882,
+          "sd": null,
+          "estimates": [
+            882
+          ]
+        }
+      },
+      "fumi/i": {
+        "files": 3,
+        "duration_secs": {
+          "mean": 0.525,
+          "sd": 0.0
+        },
+        "median_f0_hz": {
+          "mean": 146,
+          "spread": "142-149"
+        },
+        "qc_f1_hz": {
+          "mean": 284,
+          "sd": 33.4,
+          "estimates": [
+            293,
+            312,
+            247
+          ]
+        }
+      },
+      "fumi/u": {
+        "files": 3,
+        "duration_secs": {
+          "mean": 0.51,
+          "sd": 0.013
+        },
+        "median_f0_hz": {
+          "mean": 128,
+          "spread": "125-131"
+        },
+        "qc_f1_hz": {
+          "mean": null,
+          "sd": null,
+          "estimates": []
+        }
+      },
+      "fumi/e": {
+        "files": 3,
+        "duration_secs": {
+          "mean": 0.545,
+          "sd": 0.013
+        },
+        "median_f0_hz": {
+          "mean": 151,
+          "spread": "147-154"
+        },
+        "qc_f1_hz": {
+          "mean": 718,
+          "sd": 200.1,
+          "estimates": [
+            860,
+            577
+          ]
+        }
+      },
+      "fumi/o": {
+        "files": 3,
+        "duration_secs": {
+          "mean": 0.525,
+          "sd": 0.02
+        },
+        "median_f0_hz": {
+          "mean": 145,
+          "spread": "140-147"
+        },
+        "qc_f1_hz": {
+          "mean": 772,
+          "sd": 40.4,
+          "estimates": [
+            728,
+            782,
+            807
+          ]
+        }
+      },
+      "hana/a": {
+        "files": 3,
+        "duration_secs": {
+          "mean": 1.376,
+          "sd": 0.013
+        },
+        "median_f0_hz": {
+          "mean": 247,
+          "spread": "244-248"
+        },
+        "qc_f1_hz": {
+          "mean": 955,
+          "sd": 18.3,
+          "estimates": [
+            969,
+            934,
+            961
+          ]
+        }
+      },
+      "hana/i": {
+        "files": 3,
+        "duration_secs": {
+          "mean": 1.245,
+          "sd": 0.051
+        },
+        "median_f0_hz": {
+          "mean": 260,
+          "spread": "228-309"
+        },
+        "qc_f1_hz": {
+          "mean": 512,
+          "sd": 22.0,
+          "estimates": [
+            512,
+            490,
+            534
+          ]
+        }
+      },
+      "hana/u": {
+        "files": 3,
+        "duration_secs": {
+          "mean": 1.311,
+          "sd": 0.035
+        },
+        "median_f0_hz": {
+          "mean": 283,
+          "spread": "267-298"
+        },
+        "qc_f1_hz": {
+          "mean": 459,
+          "sd": 17.0,
+          "estimates": [
+            449,
+            450,
+            479
+          ]
+        }
+      },
+      "hana/e": {
+        "files": 3,
+        "duration_secs": {
+          "mean": 1.257,
+          "sd": 0.031
+        },
+        "median_f0_hz": {
+          "mean": 259,
+          "spread": "214-345"
+        },
+        "qc_f1_hz": {
+          "mean": 753,
+          "sd": 40.0,
+          "estimates": [
+            799,
+            726,
+            734
+          ]
+        }
+      },
+      "hana/o": {
+        "files": 3,
+        "duration_secs": {
+          "mean": 1.227,
+          "sd": 0.151
+        },
+        "median_f0_hz": {
+          "mean": 284,
+          "spread": "266-314"
+        },
+        "qc_f1_hz": {
+          "mean": 710,
+          "sd": 4.6,
+          "estimates": [
+            714,
+            711,
+            705
+          ]
+        }
+      },
+      "nagi/a": {
+        "files": 3,
+        "duration_secs": {
+          "mean": 0.931,
+          "sd": 0.031
+        },
+        "median_f0_hz": {
+          "mean": 230,
+          "spread": "230-231"
+        },
+        "qc_f1_hz": {
+          "mean": 882,
+          "sd": 25.1,
+          "estimates": [
+            896,
+            853,
+            897
+          ]
+        }
+      },
+      "nagi/i": {
+        "files": 3,
+        "duration_secs": {
+          "mean": 0.947,
+          "sd": 0.048
+        },
+        "median_f0_hz": {
+          "mean": 232,
+          "spread": "215-244"
+        },
+        "qc_f1_hz": {
+          "mean": 377,
+          "sd": 43.9,
+          "estimates": [
+            328,
+            412,
+            392
+          ]
+        }
+      },
+      "nagi/u": {
+        "files": 3,
+        "duration_secs": {
+          "mean": 0.916,
+          "sd": 0.047
+        },
+        "median_f0_hz": {
+          "mean": 241,
+          "spread": "238-246"
+        },
+        "qc_f1_hz": {
+          "mean": 323,
+          "sd": 2.6,
+          "estimates": [
+            320,
+            325,
+            324
+          ]
+        }
+      },
+      "nagi/e": {
+        "files": 3,
+        "duration_secs": {
+          "mean": 0.989,
+          "sd": 0.024
+        },
+        "median_f0_hz": {
+          "mean": 242,
+          "spread": "228-252"
+        },
+        "qc_f1_hz": {
+          "mean": 581,
+          "sd": 43.5,
+          "estimates": [
+            552,
+            560,
+            631
+          ]
+        }
+      },
+      "nagi/o": {
+        "files": 3,
+        "duration_secs": {
+          "mean": 0.916,
+          "sd": 0.007
+        },
+        "median_f0_hz": {
+          "mean": 220,
+          "spread": "209-238"
+        },
+        "qc_f1_hz": {
+          "mean": 620,
+          "sd": 15.4,
+          "estimates": [
+            610,
+            638,
+            613
+          ]
+        }
       }
     }
   },
