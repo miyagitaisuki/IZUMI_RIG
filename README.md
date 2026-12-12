@@ -20,7 +20,7 @@ Both sources fill the same `LipSyncFrame` (`viseme` = `A/I/U/E/O/Sil`, `mouth_op
 | Offline (`IZUMI_STUDIO_RUST`, podcast) | `izumi-studio-adapter::audio_query::VisemeTimeline` | Reads mora timings (`consonant`, `consonant_length`, `vowel`, `vowel_length`, `pause_mora`) from a VOICEVOX-compatible `/audio_query`; frame-exact. Pass the result as `FrameInput::lipsync`. Call `fit_to_duration(wav_secs)` to absorb engine differences. |
 | Real-time (`IZUMI_TALK_RUST`) | `izumi-avatar-core::lipsync::PcmLipSyncAnalyzer` + `vowel` | CPU-only LPC formant (F1/F2) classification of the 30 Hz PCM window, run on the 30 Hz tick (never on the audio thread). Blends over the legacy two-band estimate by confidence. Validated on synthetic vowels for F0 100-250 Hz; tune `vowel::PROTOTYPES` with real TTS output. |
 
-**AivisSpeech caveat:** its README lists `consonant_length` / `vowel_length` as unsupported (always `0.0`). `VisemeTimeline` refuses such a query with a clear error; use the real-time analyzer on the rendered WAV for AivisSpeech.
+**AivisSpeech (Podcast PR-01 / PR-07):** its README lists `consonant_length` / `vowel_length` as unsupported (always `0.0`), so `VisemeTimeline` refuses such a query with a clear error. For these voices the offline path runs the same LPC vowel estimator over the rendered WAV: `WavAudio::parse(bytes)` then `lipsync_frames_from_wav(&audio, fps)` (`izumi-studio-adapter::wav_lipsync`) gives one `LipSyncFrame` per video frame; pass each as `FrameInput.lipsync`. `VisemeTimeline` stays available for engines that report real timings.
 
 ## License Boundaries
 

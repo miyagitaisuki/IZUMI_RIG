@@ -6,3 +6,4 @@
 pub mod audio_query;
 pub mod p2l_backend;
 pub mod remotion;
+pub mod wav_lipsync;
