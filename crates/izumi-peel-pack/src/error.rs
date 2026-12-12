@@ -54,6 +54,18 @@ pub enum PackError {
     #[error("environment variable `{0}` is not set (API keys are read from the environment only)")]
     MissingApiKey(String),
 
+    #[error("layer `{path}` is {actual_w}x{actual_h} but the canvas is {canvas_w}x{canvas_h} (`--resize-to-canvas` renormalizes it)")]
+    LayerDimensionMismatch {
+        path: PathBuf,
+        actual_w: u32,
+        actual_h: u32,
+        canvas_w: u32,
+        canvas_h: u32,
+    },
+
+    #[error("alpha gate `RT-02` failed for layer `{stem}`: {detail}")]
+    AlphaGateFailed { stem: String, detail: String },
+
     #[error("mask dimensions differ from generated image `{path}`")]
     SeamDimensionMismatch { path: PathBuf },
 

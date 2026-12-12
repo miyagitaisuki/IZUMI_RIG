@@ -56,6 +56,20 @@ $env:GEMINI_API_KEY = Read-Host "Gemini API key"
 cargo run -- peel --input ./base.png --prompt "peel front hair" --out-dir ./peel_pass_01
 ```
 
+- `--dry-run` (on `peel` and `hard-mask`) builds the payload, runs the full `RT-01` validation
+  and prints endpoint / `Api-Revision` / model / `thinking_level` / `previous_interaction_id` /
+  input image count and base64 length — it never reads `GEMINI_API_KEY` and never opens a socket.
+  Use it to check a prompt or a mask before spending credits.
+- `--system-instruction "<TEXT>"` (or `--system-instruction @path`,
+  `--system-instruction-file <PATH>`) attaches `system_instruction` to the peel payload, so the
+  same instruction is re-sent on every `previous_interaction_id` follow-up. Surrounding whitespace
+  is trimmed; a blank value is dropped.
+- Model and API revision can be overridden per shell run: `IZUMI_NB_MODEL` (default
+  `gemini-nano-banana-3`) and `IZUMI_NB_API_REVISION` (default `2026-05-20`). Blank or whitespace
+  only falls back to the default.
+- Every successful run also writes `<out-dir>/interaction_id.txt` containing exactly the
+  interaction id, so the next `--previous-interaction-id` never has to be copied by hand.
+
 ## Packing layers
 
 ```powershell
@@ -67,6 +81,8 @@ cargo run -- pack --name izumi_adult --input-dir ./raw_layers --out-dir ./izumi_
 - Extend the vocabulary with `--layer-map layers.json`: `{"tear_drop": {"rank": 77, "group": "head"}}`.
 - Two input files that collapse to the same name (e.g. `front hair.png` and `front_hair.png`) are rejected.
 - Packing is staged in a sibling `<out-dir>.packing` folder; on failure the previous `parts/` and `layout.json` are left untouched.
+- **`EC-03` canvas check:** every layer must be exactly `--canvas-width` × `--canvas-height`; a mismatch fails closed with the layer path and both sizes. Add `--resize-to-canvas` to renormalize with Lanczos3 instead (it prints a `warning: resized …` line). Note that resampling invents semi-transparent edge pixels, so a resized layer will often trip `--strict-alpha` — resizing and the strict alpha gate are alternatives, not companions.
+- **Alpha audit (`RT-02` / `EC-01`):** each layer is measured for stray islands (4-connected blobs under 16 px, reported as a warning), `white_fringe_ratio` (near-white `16 ≤ alpha < 240` pixels, limit `0.008`) and `low_alpha_ratio` (`16 ≤ alpha < 64` pixels, limit `0.015`). Failures only warn by default; `--strict-alpha` fails the pack for regular layers. Small layers (`eyewhite`, `irides`/`iris`, `eyelash`, `eyebrow`, `mouth`, `tooth`, `tongue`, `hand_*`) are exempt from the white-fringe limit because their near-white pixels are legitimate.
 
 ## `RT-08` Windows 11 10-Cycle RAM Budget Check
 
