@@ -1,5 +1,5 @@
 use crate::viseme::Viseme;
-use crate::vowel::VowelEstimator;
+use crate::vowel::{VowelEstimator, VowelProfile};
 
 /// Noise gate threshold in dBFS (`-45 dBFS`): below this level mouth stays closed.
 pub const SILENCE_THRESHOLD_DBFS: f32 = -45.0;
@@ -61,6 +61,14 @@ impl PcmLipSyncAnalyzer {
             vowel: VowelEstimator::new(sample_rate),
             mono: Vec::new(),
         }
+    }
+
+    /// Like [`Self::new`] but classifies vowels with a per-voice [`VowelProfile`]
+    /// (see [`crate::vowel_profiles::profile_for`]).
+    pub fn with_profile(sample_rate: u32, channels: u16, profile: &'static VowelProfile) -> Self {
+        let mut a = Self::new(sample_rate, channels);
+        a.vowel = VowelEstimator::with_profile(sample_rate, profile);
+        a
     }
 
     pub fn window_sample_count(&self) -> usize {

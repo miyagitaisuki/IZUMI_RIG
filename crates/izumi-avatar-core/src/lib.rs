@@ -13,3 +13,4 @@ pub mod mixer;
 pub mod pose;
 pub mod viseme;
 pub mod vowel;
+pub mod vowel_profiles;

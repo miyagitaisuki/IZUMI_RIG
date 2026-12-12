@@ -1,9 +1,11 @@
 use izumi_avatar_core::backend::MockRigBackend;
 use izumi_avatar_core::director::DirectorCue;
+use izumi_avatar_core::vowel::VowelProfile;
+use izumi_avatar_core::vowel_profiles::profile_for;
 use izumi_studio_adapter::audio_query::VisemeTimeline;
 use izumi_studio_adapter::remotion::{
-    normalize_asset_rel_path, render_sequence_sha256, render_wav_sequence_sha256, FrameInput,
-    RemotionRenderConfig,
+    normalize_asset_rel_path, render_sequence_sha256, render_wav_sequence_sha256,
+    render_wav_sequence_sha256_with_profile, FrameInput, RemotionRenderConfig,
 };
 use izumi_studio_adapter::wav_lipsync::WavAudio;
 
@@ -136,4 +138,34 @@ fn rendered_wav_drives_offline_pipeline_deterministically() {
     };
     assert_eq!(run(&speech), run(&speech));
     assert_ne!(run(&speech), run(&silent), "audio must move the mouth");
+}
+
+#[test]
+fn wav_render_with_voice_profile_is_deterministic_and_uses_the_profile() {
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../tests/fixtures/voices/izumi/vowel_i_t1.wav");
+    let audio = WavAudio::parse(&std::fs::read(path).expect("fixture")).expect("wav");
+    let config = RemotionRenderConfig {
+        fps: 30,
+        width: 16,
+        height: 16,
+        seed: 3,
+    };
+    let izumi = profile_for("izumi").expect("profile");
+    let run = |p: Option<&'static VowelProfile>| {
+        match p {
+            Some(p) => render_wav_sequence_sha256_with_profile(
+                MockRigBackend::default(),
+                config,
+                &audio,
+                &[],
+                p,
+            ),
+            None => render_wav_sequence_sha256(MockRigBackend::default(), config, &audio, &[]),
+        }
+        .expect("render")
+    };
+    assert_eq!(run(Some(izumi)), run(Some(izumi)));
+    // The generic estimator mislabels izumi's い (see vowel_report); the profile must change it.
+    assert_ne!(run(Some(izumi)), run(None));
 }

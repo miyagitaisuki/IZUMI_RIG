@@ -2,7 +2,7 @@
 //!
 //! Method: pre-emphasis + Hann window, LPC (autocorrelation + Levinson-Durbin) spectral envelope
 //! evaluated on a 25 Hz grid (200..3200 Hz) -- an envelope, unlike a raw spectrum, does not lock
-//! onto pitch harmonics at high F0 -- then a first/second formant peak pick (F1 in 250..950 Hz, F2 as the next local
+//! onto pitch harmonics at high F0 -- then a first/second formant peak pick (F1 in 250..1250 Hz, F2 as the next local
 //! maximum above it, up to 2800 Hz). The (F1, F2) pair is scored against typical Japanese vowel
 //! formants. Prototype values are literature-style averages and were only validated against
 //! synthetic source-filter vowels (F0 100-250 Hz); above ~250 Hz F0 results are unreliable.
@@ -24,12 +24,17 @@ const SIGMA_F2: f32 = 300.0;
 const GRID_LO_HZ: f32 = 200.0;
 const GRID_STEP_HZ: f32 = 25.0;
 const GRID_LEN: usize = 121; // 200..=3200 Hz
-const F1_RANGE: (f32, f32) = (250.0, 950.0);
+const F1_RANGE: (f32, f32) = (250.0, 1250.0);
 const F2_MAX_HZ: f32 = 2800.0;
 const F2_MIN_GAP_HZ: f32 = 250.0;
 const MIN_NYQUIST_HZ: f32 = 3400.0;
 const MERGED_F2_OFFSET_HZ: f32 = 400.0;
 const MERGED_CONF: f32 = 0.45;
+/// At or above this rate the window is low-passed and decimated to ~[`TARGET_RATE_HZ`] first:
+/// a fixed LPC order cannot place enough poles below 4 kHz at 44.1 kHz. Lower rates (e.g. the
+/// 24 kHz real-time path) are analysed as is.
+const DECIMATE_FROM_HZ: u32 = 32_000;
+const TARGET_RATE_HZ: f32 = 11_025.0;
 
 /// Result of one estimation.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -58,22 +63,63 @@ impl VowelEstimate {
 #[derive(Debug, Clone)]
 pub struct VowelEstimator {
     sample_rate: u32,
+    decim: usize,
+    taps: Vec<f32>,
     scratch: Vec<f32>,
+    dec_buf: Vec<f32>,
+    profile: Option<&'static VowelProfile>,
 }
 
 impl VowelEstimator {
     pub fn new(sample_rate: u32) -> Self {
+        let sample_rate = sample_rate.max(1);
+        let decim = if sample_rate >= DECIMATE_FROM_HZ {
+            ((sample_rate as f32 / TARGET_RATE_HZ).round() as usize).max(1)
+        } else {
+            1
+        };
         Self {
-            sample_rate: sample_rate.max(1),
+            sample_rate,
+            decim,
+            taps: lowpass_taps(decim),
             scratch: Vec::new(),
+            dec_buf: Vec::new(),
+            profile: None,
         }
     }
 
-    /// Estimates the vowel of a mono window. `None` if the sample rate is too low (Nyquist below
-    /// ~3.4 kHz), the window is too short, or no plausible F1/F2 pair exists.
-    pub fn estimate(&mut self, mono: &[f32]) -> Option<VowelEstimate> {
-        let sr = self.sample_rate as f32;
-        if sr * 0.5 < MIN_NYQUIST_HZ || mono.len() < 64 {
+    /// Classifies against a per-voice [`VowelProfile`] (trained on that voice's own output)
+    /// instead of the generic formant prototypes. High-F0 TTS voices put pitch harmonics where
+    /// the formant peaks should be, so peak picking is unreliable there; the cepstral envelope
+    /// shape is not.
+    pub fn with_profile(sample_rate: u32, profile: &'static VowelProfile) -> Self {
+        let mut e = Self::new(sample_rate);
+        e.profile = Some(profile);
+        e
+    }
+
+    /// Gain-invariant cepstral features of the LPC envelope (what a [`VowelProfile`] is trained
+    /// on). `None` for silence, a too-short window or a too-low sample rate.
+    pub fn cepstral_features(&mut self, mono: &[f32]) -> Option<[f32; CEPSTRAL_DIM]> {
+        let smooth = self.envelope(mono)?;
+        Some(cepstrum(&smooth))
+    }
+
+    /// Decimate (if needed), pre-emphasise, Hann-window, then LPC envelope on the formant grid.
+    fn envelope(&mut self, mono: &[f32]) -> Option<[f32; GRID_LEN]> {
+        if self.sample_rate as f32 * 0.5 < MIN_NYQUIST_HZ || mono.len() < 64 {
+            return None;
+        }
+        let (mono, sr) = if self.decim > 1 {
+            decimate_into(mono, self.decim, &self.taps, &mut self.dec_buf);
+            (
+                self.dec_buf.as_slice(),
+                self.sample_rate as f32 / self.decim as f32,
+            )
+        } else {
+            (mono, self.sample_rate as f32)
+        };
+        if mono.len() < 64 {
             return None;
         }
         let n = mono.len();
@@ -87,8 +133,16 @@ impl VowelEstimator {
                 0.5 - 0.5 * (2.0 * std::f32::consts::PI * (i as f32) / (n as f32 - 1.0)).cos();
             self.scratch.push(pre * hann);
         }
+        lpc_envelope(&self.scratch, sr)
+    }
 
-        let smooth = lpc_envelope(&self.scratch, sr)?;
+    /// Estimates the vowel of a mono window. `None` if the sample rate is too low (Nyquist below
+    /// ~3.4 kHz), the window is too short, or no plausible F1/F2 pair exists.
+    pub fn estimate(&mut self, mono: &[f32]) -> Option<VowelEstimate> {
+        let smooth = self.envelope(mono)?;
+        if let Some(profile) = self.profile {
+            return Some(profile.classify(&cepstrum(&smooth)));
+        }
 
         let bin = |hz: f32| ((hz - GRID_LO_HZ) / GRID_STEP_HZ).round() as usize;
         let (f1_lo, f1_hi) = (bin(F1_RANGE.0), bin(F1_RANGE.1));
@@ -151,6 +205,114 @@ impl VowelEstimator {
 }
 
 const LPC_ORDER: usize = 18;
+
+/// Number of cepstral coefficients (`c1..=c12`; `c0` is dropped so the features ignore gain).
+pub const CEPSTRAL_DIM: usize = 12;
+
+/// Cosine transform of the log LPC envelope over the formant grid.
+fn cepstrum(env: &[f32; GRID_LEN]) -> [f32; CEPSTRAL_DIM] {
+    let mut out = [0.0_f32; CEPSTRAL_DIM];
+    let len = GRID_LEN as f32;
+    for (q, o) in out.iter_mut().enumerate() {
+        let mut acc = 0.0_f32;
+        for (k, e) in env.iter().enumerate() {
+            let ph = std::f32::consts::PI * (k as f32 + 0.5) * (q as f32 + 1.0) / len;
+            acc += e.max(1e-20).ln() * ph.cos();
+        }
+        *o = acc / len;
+    }
+    out
+}
+
+/// Per-voice vowel templates in cepstral space: one mean per vowel (in [`Viseme::VOWELS`]
+/// order) and a variance shared by the five vowels, diagonal Mahalanobis scoring.
+///
+/// Generate with `cargo run --release -p izumi-studio-adapter --example vowel_train`.
+#[derive(Debug, PartialEq)]
+pub struct VowelProfile {
+    pub name: &'static str,
+    pub mean: [[f32; CEPSTRAL_DIM]; 5],
+    pub var: [f32; CEPSTRAL_DIM],
+}
+
+impl VowelProfile {
+    /// Soft-classifies one feature vector. Confidence falls when even the best template is far
+    /// (a window that is not a clean sustained vowel) or when two vowels are nearly tied.
+    pub fn classify(&self, feat: &[f32; CEPSTRAL_DIM]) -> VowelEstimate {
+        let mut d = [0.0_f32; 5];
+        let mut dmin = f32::MAX;
+        for (di, mean) in d.iter_mut().zip(&self.mean) {
+            *di = feat
+                .iter()
+                .zip(mean)
+                .zip(&self.var)
+                .map(|((x, m), v)| (x - m) * (x - m) / v.max(1e-9))
+                .sum();
+            dmin = dmin.min(*di);
+        }
+        let mut weights = [0.0_f32; 5];
+        let mut sum = 0.0;
+        for (w, di) in weights.iter_mut().zip(d) {
+            *w = (-(di - dmin) * 0.5).exp();
+            sum += *w;
+        }
+        for w in &mut weights {
+            *w /= sum;
+        }
+        let best = weights.iter().fold(0.0_f32, |m, w| m.max(*w));
+        let margin = ((best - 0.2) / 0.8).clamp(0.0, 1.0);
+        let dim = CEPSTRAL_DIM as f32;
+        let confidence = margin * (-(dmin - dim).max(0.0) / (3.0 * dim)).exp();
+        VowelEstimate {
+            weights,
+            confidence,
+            f1_hz: 0.0,
+            f2_hz: 0.0,
+        }
+    }
+}
+
+/// Hann-windowed-sinc low-pass taps (cutoff 0.45 of the decimated rate); empty when `n <= 1`.
+fn lowpass_taps(n: usize) -> Vec<f32> {
+    if n <= 1 {
+        return Vec::new();
+    }
+    let half = 8 * n;
+    let fc = 0.45 / n as f32;
+    let taps: Vec<f32> = (0..=2 * half)
+        .map(|i| {
+            let t = i as f32 - half as f32;
+            let sinc = if t == 0.0 {
+                2.0 * fc
+            } else {
+                (2.0 * std::f32::consts::PI * fc * t).sin() / (std::f32::consts::PI * t)
+            };
+            let w = 0.5 - 0.5 * (std::f32::consts::PI * i as f32 / (2 * half) as f32).cos();
+            sinc * w
+        })
+        .collect();
+    let gain: f32 = taps.iter().sum();
+    taps.iter().map(|t| t / gain).collect()
+}
+
+/// Low-pass + keep every `n`th sample into `out` (zero-extended at the window edges; the later
+/// Hann window suppresses those edges).
+fn decimate_into(x: &[f32], n: usize, taps: &[f32], out: &mut Vec<f32>) {
+    let half = taps.len() / 2;
+    out.clear();
+    out.extend((0..x.len() / n).map(|k| {
+        let c = k * n;
+        taps.iter()
+            .enumerate()
+            .filter_map(|(i, h)| {
+                (c + i)
+                    .checked_sub(half)
+                    .and_then(|j| x.get(j))
+                    .map(|v| v * h)
+            })
+            .sum::<f32>()
+    }));
+}
 
 /// LPC power envelope `1 / |A(e^jw)|^2` on the formant grid (`None` for silence/degenerate input).
 fn lpc_envelope(x: &[f32], sr: f32) -> Option<[f32; GRID_LEN]> {
