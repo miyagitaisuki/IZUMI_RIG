@@ -1,0 +1,1047 @@
+{
+  "engine": "http://127.0.0.1:10101",
+  "engine_version": "1.2.0",
+  "text": "あの いえ の うえ に、え が ある。あー、いー、うー、えー、おー。",
+  "voices": {
+    "izumi": {
+      "label": "まい / Izumi",
+      "speaker_id": 1431611904,
+      "aivm_model_uuid": "e9339137-2ae3-4d41-9394-fb757a7e61e6",
+      "wav": "izumi/izumi_aiueo.wav",
+      "audio_query": "izumi/izumi_aiueo.audio_query.json",
+      "wav_format": {
+        "fmt_tag": 1,
+        "channels": 1,
+        "sample_rate": 44100,
+        "bits": 16,
+        "data_bytes": 418024
+      },
+      "duration_secs": 4.74,
+      "wav_sha256": "552453c8361bb95f4f48004ee82fa8a5e7999546951adbe2d7dd0a40a422cef0",
+      "wav_bytes": 418068,
+      "outputSamplingRate": 44100,
+      "outputStereo": false,
+      "mora_count": 29,
+      "vowel_length_values": {
+        "a": [
+          0.0
+        ],
+        "o": [
+          0.0
+        ],
+        "i": [
+          0.0
+        ],
+        "e": [
+          0.0
+        ],
+        "u": [
+          0.0
+        ],
+        "pau": [
+          0.0
+        ]
+      },
+      "consonant_length_values": [
+        "0.0",
+        "None"
+      ],
+      "moras": [
+        {
+          "text": "ア",
+          "consonant": null,
+          "consonant_length": null,
+          "vowel": "a",
+          "vowel_length": 0.0
+        },
+        {
+          "text": "ノ",
+          "consonant": "n",
+          "consonant_length": 0.0,
+          "vowel": "o",
+          "vowel_length": 0.0
+        },
+        {
+          "text": "イ",
+          "consonant": null,
+          "consonant_length": null,
+          "vowel": "i",
+          "vowel_length": 0.0
+        },
+        {
+          "text": "エ",
+          "consonant": null,
+          "consonant_length": null,
+          "vowel": "e",
+          "vowel_length": 0.0
+        },
+        {
+          "text": "ノ",
+          "consonant": "n",
+          "consonant_length": 0.0,
+          "vowel": "o",
+          "vowel_length": 0.0
+        },
+        {
+          "text": "ウ",
+          "consonant": null,
+          "consonant_length": null,
+          "vowel": "u",
+          "vowel_length": 0.0
+        },
+        {
+          "text": "エ",
+          "consonant": null,
+          "consonant_length": null,
+          "vowel": "e",
+          "vowel_length": 0.0
+        },
+        {
+          "text": "ニ",
+          "consonant": "n",
+          "consonant_length": 0.0,
+          "vowel": "i",
+          "vowel_length": 0.0
+        },
+        {
+          "text": ",",
+          "consonant": null,
+          "consonant_length": null,
+          "vowel": "pau",
+          "vowel_length": 0.0
+        },
+        {
+          "text": "エ",
+          "consonant": null,
+          "consonant_length": null,
+          "vowel": "e",
+          "vowel_length": 0.0
+        },
+        {
+          "text": "ガ",
+          "consonant": "g",
+          "consonant_length": 0.0,
+          "vowel": "a",
+          "vowel_length": 0.0
+        },
+        {
+          "text": "ア",
+          "consonant": null,
+          "consonant_length": null,
+          "vowel": "a",
+          "vowel_length": 0.0
+        },
+        {
+          "text": "ル",
+          "consonant": "r",
+          "consonant_length": 0.0,
+          "vowel": "u",
+          "vowel_length": 0.0
+        },
+        {
+          "text": ".",
+          "consonant": null,
+          "consonant_length": null,
+          "vowel": "pau",
+          "vowel_length": 0.0
+        },
+        {
+          "text": "ア",
+          "consonant": null,
+          "consonant_length": null,
+          "vowel": "a",
+          "vowel_length": 0.0
+        },
+        {
+          "text": "ア",
+          "consonant": null,
+          "consonant_length": null,
+          "vowel": "a",
+          "vowel_length": 0.0
+        },
+        {
+          "text": ",",
+          "consonant": null,
+          "consonant_length": null,
+          "vowel": "pau",
+          "vowel_length": 0.0
+        },
+        {
+          "text": "イ",
+          "consonant": null,
+          "consonant_length": null,
+          "vowel": "i",
+          "vowel_length": 0.0
+        },
+        {
+          "text": "イ",
+          "consonant": null,
+          "consonant_length": null,
+          "vowel": "i",
+          "vowel_length": 0.0
+        },
+        {
+          "text": ",",
+          "consonant": null,
+          "consonant_length": null,
+          "vowel": "pau",
+          "vowel_length": 0.0
+        },
+        {
+          "text": "ウ",
+          "consonant": null,
+          "consonant_length": null,
+          "vowel": "u",
+          "vowel_length": 0.0
+        },
+        {
+          "text": "ウ",
+          "consonant": null,
+          "consonant_length": null,
+          "vowel": "u",
+          "vowel_length": 0.0
+        },
+        {
+          "text": ",",
+          "consonant": null,
+          "consonant_length": null,
+          "vowel": "pau",
+          "vowel_length": 0.0
+        },
+        {
+          "text": "エ",
+          "consonant": null,
+          "consonant_length": null,
+          "vowel": "e",
+          "vowel_length": 0.0
+        },
+        {
+          "text": "エ",
+          "consonant": null,
+          "consonant_length": null,
+          "vowel": "e",
+          "vowel_length": 0.0
+        },
+        {
+          "text": ",",
+          "consonant": null,
+          "consonant_length": null,
+          "vowel": "pau",
+          "vowel_length": 0.0
+        },
+        {
+          "text": "オ",
+          "consonant": null,
+          "consonant_length": null,
+          "vowel": "o",
+          "vowel_length": 0.0
+        },
+        {
+          "text": "オ",
+          "consonant": null,
+          "consonant_length": null,
+          "vowel": "o",
+          "vowel_length": 0.0
+        },
+        {
+          "text": ".",
+          "consonant": null,
+          "consonant_length": null,
+          "vowel": "pau",
+          "vowel_length": 0.0
+        }
+      ],
+      "files_in_repo": true,
+      "model_name": "まい",
+      "creators": [],
+      "model_description": "研究開発用の試作音声合成モデル。自由に使用可",
+      "model_license": "# Aivis Common Model License (ACML) 1.0",
+      "model_private": false,
+      "redistribution": "ACML 1.0 - free to use (research/trial model)"
+    },
+    "fumi": {
+      "label": "fumifumi / ふみ",
+      "speaker_id": 606865152,
+      "aivm_model_uuid": "71e72188-2726-4739-9aa9-39567396fb2a",
+      "wav": "fumi/fumi_aiueo.wav",
+      "audio_query": "fumi/fumi_aiueo.audio_query.json",
+      "wav_format": {
+        "fmt_tag": 1,
+        "channels": 1,
+        "sample_rate": 44100,
+        "bits": 16,
+        "data_bytes": 336104
+      },
+      "duration_secs": 3.811,
+      "wav_sha256": "42d024ba0996ec78251e34649e0efb7add9a1e9b443637e13a6a9b0c7583e61e",
+      "wav_bytes": 336148,
+      "outputSamplingRate": 44100,
+      "outputStereo": false,
+      "mora_count": 29,
+      "vowel_length_values": {
+        "a": [
+          0.0
+        ],
+        "o": [
+          0.0
+        ],
+        "i": [
+          0.0
+        ],
+        "e": [
+          0.0
+        ],
+        "u": [
+          0.0
+        ],
+        "pau": [
+          0.0
+        ]
+      },
+      "consonant_length_values": [
+        "0.0",
+        "None"
+      ],
+      "moras": [
+        {
+          "text": "ア",
+          "consonant": null,
+          "consonant_length": null,
+          "vowel": "a",
+          "vowel_length": 0.0
+        },
+        {
+          "text": "ノ",
+          "consonant": "n",
+          "consonant_length": 0.0,
+          "vowel": "o",
+          "vowel_length": 0.0
+        },
+        {
+          "text": "イ",
+          "consonant": null,
+          "consonant_length": null,
+          "vowel": "i",
+          "vowel_length": 0.0
+        },
+        {
+          "text": "エ",
+          "consonant": null,
+          "consonant_length": null,
+          "vowel": "e",
+          "vowel_length": 0.0
+        },
+        {
+          "text": "ノ",
+          "consonant": "n",
+          "consonant_length": 0.0,
+          "vowel": "o",
+          "vowel_length": 0.0
+        },
+        {
+          "text": "ウ",
+          "consonant": null,
+          "consonant_length": null,
+          "vowel": "u",
+          "vowel_length": 0.0
+        },
+        {
+          "text": "エ",
+          "consonant": null,
+          "consonant_length": null,
+          "vowel": "e",
+          "vowel_length": 0.0
+        },
+        {
+          "text": "ニ",
+          "consonant": "n",
+          "consonant_length": 0.0,
+          "vowel": "i",
+          "vowel_length": 0.0
+        },
+        {
+          "text": ",",
+          "consonant": null,
+          "consonant_length": null,
+          "vowel": "pau",
+          "vowel_length": 0.0
+        },
+        {
+          "text": "エ",
+          "consonant": null,
+          "consonant_length": null,
+          "vowel": "e",
+          "vowel_length": 0.0
+        },
+        {
+          "text": "ガ",
+          "consonant": "g",
+          "consonant_length": 0.0,
+          "vowel": "a",
+          "vowel_length": 0.0
+        },
+        {
+          "text": "ア",
+          "consonant": null,
+          "consonant_length": null,
+          "vowel": "a",
+          "vowel_length": 0.0
+        },
+        {
+          "text": "ル",
+          "consonant": "r",
+          "consonant_length": 0.0,
+          "vowel": "u",
+          "vowel_length": 0.0
+        },
+        {
+          "text": ".",
+          "consonant": null,
+          "consonant_length": null,
+          "vowel": "pau",
+          "vowel_length": 0.0
+        },
+        {
+          "text": "ア",
+          "consonant": null,
+          "consonant_length": null,
+          "vowel": "a",
+          "vowel_length": 0.0
+        },
+        {
+          "text": "ア",
+          "consonant": null,
+          "consonant_length": null,
+          "vowel": "a",
+          "vowel_length": 0.0
+        },
+        {
+          "text": ",",
+          "consonant": null,
+          "consonant_length": null,
+          "vowel": "pau",
+          "vowel_length": 0.0
+        },
+        {
+          "text": "イ",
+          "consonant": null,
+          "consonant_length": null,
+          "vowel": "i",
+          "vowel_length": 0.0
+        },
+        {
+          "text": "イ",
+          "consonant": null,
+          "consonant_length": null,
+          "vowel": "i",
+          "vowel_length": 0.0
+        },
+        {
+          "text": ",",
+          "consonant": null,
+          "consonant_length": null,
+          "vowel": "pau",
+          "vowel_length": 0.0
+        },
+        {
+          "text": "ウ",
+          "consonant": null,
+          "consonant_length": null,
+          "vowel": "u",
+          "vowel_length": 0.0
+        },
+        {
+          "text": "ウ",
+          "consonant": null,
+          "consonant_length": null,
+          "vowel": "u",
+          "vowel_length": 0.0
+        },
+        {
+          "text": ",",
+          "consonant": null,
+          "consonant_length": null,
+          "vowel": "pau",
+          "vowel_length": 0.0
+        },
+        {
+          "text": "エ",
+          "consonant": null,
+          "consonant_length": null,
+          "vowel": "e",
+          "vowel_length": 0.0
+        },
+        {
+          "text": "エ",
+          "consonant": null,
+          "consonant_length": null,
+          "vowel": "e",
+          "vowel_length": 0.0
+        },
+        {
+          "text": ",",
+          "consonant": null,
+          "consonant_length": null,
+          "vowel": "pau",
+          "vowel_length": 0.0
+        },
+        {
+          "text": "オ",
+          "consonant": null,
+          "consonant_length": null,
+          "vowel": "o",
+          "vowel_length": 0.0
+        },
+        {
+          "text": "オ",
+          "consonant": null,
+          "consonant_length": null,
+          "vowel": "o",
+          "vowel_length": 0.0
+        },
+        {
+          "text": ".",
+          "consonant": null,
+          "consonant_length": null,
+          "vowel": "pau",
+          "vowel_length": 0.0
+        }
+      ],
+      "files_in_repo": true,
+      "model_name": "fumifumi",
+      "creators": [
+        "kokushin",
+        "sagawafumiya"
+      ],
+      "model_description": "落ち着いた青年をイメージして作成したボイスモデルです。\n\n制作 黒神(https://x.com/kokushing)\n声 サガワフミヤ(https://x.com/fumi_sagawa)",
+      "model_license": "# Aivis Common Model License (ACML) 1.0",
+      "model_private": false,
+      "redistribution": "ACML 1.0 - credit Kokushin / Fumiya Sagawa"
+    },
+    "hana": {
+      "label": "花音 / はな",
+      "speaker_id": 1325133120,
+      "aivm_model_uuid": "a670e6b8-0852-45b2-8704-1bc9862f2fe6",
+      "wav": "hana/hana_aiueo.wav",
+      "audio_query": "hana/hana_aiueo.audio_query.json",
+      "wav_format": {
+        "fmt_tag": 1,
+        "channels": 1,
+        "sample_rate": 44100,
+        "bits": 16,
+        "data_bytes": 436454
+      },
+      "duration_secs": 4.948,
+      "wav_sha256": "3b7cc6d065d5ae4d92433481e57d8374fc15c10d33e8d3bf2efdcc030915d8f2",
+      "wav_bytes": 436498,
+      "outputSamplingRate": 44100,
+      "outputStereo": false,
+      "mora_count": 29,
+      "vowel_length_values": {
+        "a": [
+          0.0
+        ],
+        "o": [
+          0.0
+        ],
+        "i": [
+          0.0
+        ],
+        "e": [
+          0.0
+        ],
+        "u": [
+          0.0
+        ],
+        "pau": [
+          0.0
+        ]
+      },
+      "consonant_length_values": [
+        "0.0",
+        "None"
+      ],
+      "moras": [
+        {
+          "text": "ア",
+          "consonant": null,
+          "consonant_length": null,
+          "vowel": "a",
+          "vowel_length": 0.0
+        },
+        {
+          "text": "ノ",
+          "consonant": "n",
+          "consonant_length": 0.0,
+          "vowel": "o",
+          "vowel_length": 0.0
+        },
+        {
+          "text": "イ",
+          "consonant": null,
+          "consonant_length": null,
+          "vowel": "i",
+          "vowel_length": 0.0
+        },
+        {
+          "text": "エ",
+          "consonant": null,
+          "consonant_length": null,
+          "vowel": "e",
+          "vowel_length": 0.0
+        },
+        {
+          "text": "ノ",
+          "consonant": "n",
+          "consonant_length": 0.0,
+          "vowel": "o",
+          "vowel_length": 0.0
+        },
+        {
+          "text": "ウ",
+          "consonant": null,
+          "consonant_length": null,
+          "vowel": "u",
+          "vowel_length": 0.0
+        },
+        {
+          "text": "エ",
+          "consonant": null,
+          "consonant_length": null,
+          "vowel": "e",
+          "vowel_length": 0.0
+        },
+        {
+          "text": "ニ",
+          "consonant": "n",
+          "consonant_length": 0.0,
+          "vowel": "i",
+          "vowel_length": 0.0
+        },
+        {
+          "text": ",",
+          "consonant": null,
+          "consonant_length": null,
+          "vowel": "pau",
+          "vowel_length": 0.0
+        },
+        {
+          "text": "エ",
+          "consonant": null,
+          "consonant_length": null,
+          "vowel": "e",
+          "vowel_length": 0.0
+        },
+        {
+          "text": "ガ",
+          "consonant": "g",
+          "consonant_length": 0.0,
+          "vowel": "a",
+          "vowel_length": 0.0
+        },
+        {
+          "text": "ア",
+          "consonant": null,
+          "consonant_length": null,
+          "vowel": "a",
+          "vowel_length": 0.0
+        },
+        {
+          "text": "ル",
+          "consonant": "r",
+          "consonant_length": 0.0,
+          "vowel": "u",
+          "vowel_length": 0.0
+        },
+        {
+          "text": ".",
+          "consonant": null,
+          "consonant_length": null,
+          "vowel": "pau",
+          "vowel_length": 0.0
+        },
+        {
+          "text": "ア",
+          "consonant": null,
+          "consonant_length": null,
+          "vowel": "a",
+          "vowel_length": 0.0
+        },
+        {
+          "text": "ア",
+          "consonant": null,
+          "consonant_length": null,
+          "vowel": "a",
+          "vowel_length": 0.0
+        },
+        {
+          "text": ",",
+          "consonant": null,
+          "consonant_length": null,
+          "vowel": "pau",
+          "vowel_length": 0.0
+        },
+        {
+          "text": "イ",
+          "consonant": null,
+          "consonant_length": null,
+          "vowel": "i",
+          "vowel_length": 0.0
+        },
+        {
+          "text": "イ",
+          "consonant": null,
+          "consonant_length": null,
+          "vowel": "i",
+          "vowel_length": 0.0
+        },
+        {
+          "text": ",",
+          "consonant": null,
+          "consonant_length": null,
+          "vowel": "pau",
+          "vowel_length": 0.0
+        },
+        {
+          "text": "ウ",
+          "consonant": null,
+          "consonant_length": null,
+          "vowel": "u",
+          "vowel_length": 0.0
+        },
+        {
+          "text": "ウ",
+          "consonant": null,
+          "consonant_length": null,
+          "vowel": "u",
+          "vowel_length": 0.0
+        },
+        {
+          "text": ",",
+          "consonant": null,
+          "consonant_length": null,
+          "vowel": "pau",
+          "vowel_length": 0.0
+        },
+        {
+          "text": "エ",
+          "consonant": null,
+          "consonant_length": null,
+          "vowel": "e",
+          "vowel_length": 0.0
+        },
+        {
+          "text": "エ",
+          "consonant": null,
+          "consonant_length": null,
+          "vowel": "e",
+          "vowel_length": 0.0
+        },
+        {
+          "text": ",",
+          "consonant": null,
+          "consonant_length": null,
+          "vowel": "pau",
+          "vowel_length": 0.0
+        },
+        {
+          "text": "オ",
+          "consonant": null,
+          "consonant_length": null,
+          "vowel": "o",
+          "vowel_length": 0.0
+        },
+        {
+          "text": "オ",
+          "consonant": null,
+          "consonant_length": null,
+          "vowel": "o",
+          "vowel_length": 0.0
+        },
+        {
+          "text": ".",
+          "consonant": null,
+          "consonant_length": null,
+          "vowel": "pau",
+          "vowel_length": 0.0
+        }
+      ],
+      "files_in_repo": true,
+      "model_name": "花音",
+      "creators": [],
+      "model_description": "研究開発用の試作音声合成モデル。自由に使用可",
+      "model_license": "# Aivis Common Model License (ACML) 1.0",
+      "model_private": false,
+      "redistribution": "ACML 1.0 - free to use (research/trial model)"
+    },
+    "nagi": {
+      "label": "NAGI (private model)",
+      "speaker_id": 317489376,
+      "aivm_model_uuid": "9d0704b2-a15b-498f-90bf-c89bf42825e5",
+      "wav": "nagi/nagi_aiueo.wav",
+      "audio_query": "nagi/nagi_aiueo.audio_query.json",
+      "wav_format": {
+        "fmt_tag": 1,
+        "channels": 1,
+        "sample_rate": 44100,
+        "bits": 16,
+        "data_bytes": 300668
+      },
+      "duration_secs": 3.409,
+      "wav_sha256": "aac394fa22ee9be0698817ca93a38e15f2246dc6e3896f065688105342d38f2e",
+      "wav_bytes": 300712,
+      "outputSamplingRate": 44100,
+      "outputStereo": false,
+      "mora_count": 29,
+      "vowel_length_values": {
+        "a": [
+          0.0
+        ],
+        "o": [
+          0.0
+        ],
+        "i": [
+          0.0
+        ],
+        "e": [
+          0.0
+        ],
+        "u": [
+          0.0
+        ],
+        "pau": [
+          0.0
+        ]
+      },
+      "consonant_length_values": [
+        "0.0",
+        "None"
+      ],
+      "moras": [
+        {
+          "text": "ア",
+          "consonant": null,
+          "consonant_length": null,
+          "vowel": "a",
+          "vowel_length": 0.0
+        },
+        {
+          "text": "ノ",
+          "consonant": "n",
+          "consonant_length": 0.0,
+          "vowel": "o",
+          "vowel_length": 0.0
+        },
+        {
+          "text": "イ",
+          "consonant": null,
+          "consonant_length": null,
+          "vowel": "i",
+          "vowel_length": 0.0
+        },
+        {
+          "text": "エ",
+          "consonant": null,
+          "consonant_length": null,
+          "vowel": "e",
+          "vowel_length": 0.0
+        },
+        {
+          "text": "ノ",
+          "consonant": "n",
+          "consonant_length": 0.0,
+          "vowel": "o",
+          "vowel_length": 0.0
+        },
+        {
+          "text": "ウ",
+          "consonant": null,
+          "consonant_length": null,
+          "vowel": "u",
+          "vowel_length": 0.0
+        },
+        {
+          "text": "エ",
+          "consonant": null,
+          "consonant_length": null,
+          "vowel": "e",
+          "vowel_length": 0.0
+        },
+        {
+          "text": "ニ",
+          "consonant": "n",
+          "consonant_length": 0.0,
+          "vowel": "i",
+          "vowel_length": 0.0
+        },
+        {
+          "text": ",",
+          "consonant": null,
+          "consonant_length": null,
+          "vowel": "pau",
+          "vowel_length": 0.0
+        },
+        {
+          "text": "エ",
+          "consonant": null,
+          "consonant_length": null,
+          "vowel": "e",
+          "vowel_length": 0.0
+        },
+        {
+          "text": "ガ",
+          "consonant": "g",
+          "consonant_length": 0.0,
+          "vowel": "a",
+          "vowel_length": 0.0
+        },
+        {
+          "text": "ア",
+          "consonant": null,
+          "consonant_length": null,
+          "vowel": "a",
+          "vowel_length": 0.0
+        },
+        {
+          "text": "ル",
+          "consonant": "r",
+          "consonant_length": 0.0,
+          "vowel": "u",
+          "vowel_length": 0.0
+        },
+        {
+          "text": ".",
+          "consonant": null,
+          "consonant_length": null,
+          "vowel": "pau",
+          "vowel_length": 0.0
+        },
+        {
+          "text": "ア",
+          "consonant": null,
+          "consonant_length": null,
+          "vowel": "a",
+          "vowel_length": 0.0
+        },
+        {
+          "text": "ア",
+          "consonant": null,
+          "consonant_length": null,
+          "vowel": "a",
+          "vowel_length": 0.0
+        },
+        {
+          "text": ",",
+          "consonant": null,
+          "consonant_length": null,
+          "vowel": "pau",
+          "vowel_length": 0.0
+        },
+        {
+          "text": "イ",
+          "consonant": null,
+          "consonant_length": null,
+          "vowel": "i",
+          "vowel_length": 0.0
+        },
+        {
+          "text": "イ",
+          "consonant": null,
+          "consonant_length": null,
+          "vowel": "i",
+          "vowel_length": 0.0
+        },
+        {
+          "text": ",",
+          "consonant": null,
+          "consonant_length": null,
+          "vowel": "pau",
+          "vowel_length": 0.0
+        },
+        {
+          "text": "ウ",
+          "consonant": null,
+          "consonant_length": null,
+          "vowel": "u",
+          "vowel_length": 0.0
+        },
+        {
+          "text": "ウ",
+          "consonant": null,
+          "consonant_length": null,
+          "vowel": "u",
+          "vowel_length": 0.0
+        },
+        {
+          "text": ",",
+          "consonant": null,
+          "consonant_length": null,
+          "vowel": "pau",
+          "vowel_length": 0.0
+        },
+        {
+          "text": "エ",
+          "consonant": null,
+          "consonant_length": null,
+          "vowel": "e",
+          "vowel_length": 0.0
+        },
+        {
+          "text": "エ",
+          "consonant": null,
+          "consonant_length": null,
+          "vowel": "e",
+          "vowel_length": 0.0
+        },
+        {
+          "text": ",",
+          "consonant": null,
+          "consonant_length": null,
+          "vowel": "pau",
+          "vowel_length": 0.0
+        },
+        {
+          "text": "オ",
+          "consonant": null,
+          "consonant_length": null,
+          "vowel": "o",
+          "vowel_length": 0.0
+        },
+        {
+          "text": "オ",
+          "consonant": null,
+          "consonant_length": null,
+          "vowel": "o",
+          "vowel_length": 0.0
+        },
+        {
+          "text": ".",
+          "consonant": null,
+          "consonant_length": null,
+          "vowel": "pau",
+          "vowel_length": 0.0
+        }
+      ],
+      "files_in_repo": true,
+      "model_name": "NAGI",
+      "creators": [],
+      "model_description": "",
+      "model_license": null,
+      "model_private": true,
+      "redistribution": "private model, no licence field in the AivmModel manifest; published with the repo owner's explicit permission"
+    }
+  },
+  "generated_at_note": "AivisSpeech Engine 1.2.0, text: あの いえ の うえ に、え が ある。あー、いー、うー、えー、おー。",
+  "format": {
+    "container": "RIFF/WAVE PCM",
+    "sample_rate": 44100,
+    "channels": 1,
+    "bits_per_sample": 16,
+    "note": "engine defaults (outputSamplingRate=44100, outputStereo=false); no post-processing, no resampling"
+  },
+  "length_fields_observation": {
+    "vowel_length": "0.0 for every mora, every voice",
+    "consonant_length": "0.0 for moras with a consonant, null when consonant is null",
+    "implies": "VisemeTimeline cannot be fed from /audio_query on AivisSpeech; use the rendered-WAV path"
+  }
+}
