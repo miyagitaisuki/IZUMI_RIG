@@ -101,7 +101,7 @@ impl<B: RigBackend> RigBackend for TrackingBackend<B> {
         let should_update = self
             .active_clips
             .get(&key)
-            .map_or(true, |(_, active_prio)| priority >= *active_prio);
+            .is_none_or(|(_, active_prio)| priority >= *active_prio);
         if should_update {
             self.active_clips
                 .insert(key, (clip_name.to_owned(), priority));

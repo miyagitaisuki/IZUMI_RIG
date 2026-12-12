@@ -6,7 +6,7 @@ Rust-first 2.5D auto-rigging, lip-sync, and AI performance runtime for **Izumi**
 
 | Crate | Purpose | Coverage |
 |---|---|---|
-| `izumi-peel-pack` (root) | Offline Nano Banana 3 / See-Through layer packer (`alpha < 16` strip, sRGB/RGBA, `psd2live-layout` v1) | `RT-01..RT-03`, `EC-01..EC-04`, `EC-09`, `EC-13` |
+| `crates/izumi-peel-pack` | Offline Nano Banana 3 / See-Through layer packer (`alpha < 16` strip, sRGB/RGBA, `psd2live-layout` v1) | `RT-01..RT-03`, `EC-01..EC-04`, `EC-09`, `EC-13` |
 | `crates/izumi-avatar-core` | 4-layer mixer (`P2L_BREATH` off, `P2L_LIP_SYNC` on), `E01..E10`, `HandPose`, Goertzel PCM lip-sync, `PerformanceDirector` | `RT-04..RT-06`, `RT-09`, `EC-05..EC-08`, `EC-12` |
 | `crates/izumi-studio-adapter` | Pure-Rust `p2l-runtime` (MIT) backend & deterministic Remotion RGBA8 sequence renderer | `RT-07`, `EC-04` |
 | `crates/izumi-talk-bridge` | Lock-free `rtrb` + `AtomicU32` `rodio` audio tap, `3-5 ms` Barge-In fade, 30 Hz `tauri::ipc::Channel` DTO (`40-60 ms` comp), RAM/WebGL2 guards, `ui/p2l_bridge.js` | `RT-06`, `RT-08`, `EC-10`, `EC-11` |
@@ -14,7 +14,13 @@ Rust-first 2.5D auto-rigging, lip-sync, and AI performance runtime for **Izumi**
 ## License Boundaries
 
 - **Runtime (MIT):** `p2l-runtime` (`tsunehimatoi/psd2live`) and all crates in this repository are MIT-licensed and safe to embed statically in `IZUMI_TALK_RUST` and `IZUMI_STUDIO_RUST`.
+- **Not bundled:** the proprietary Live2D Cubism Core is neither used nor required; nothing in this repository links it.
 - **Offline Authoring Only:** `PSD2Live Editor >= v3.9.1` (**GPL-3.0**) and `shitagaki-lab/see-through` (**Apache-2.0**) are used strictly offline to author `.p2lrt` v2 assets.
+
+## Requirements
+
+- Rust **1.88+** (MSRV, enforced by the `msrv` CI job; the lockfile's dependencies need it). `rust-version`, `edition`, `license` and lints are declared once in the root `Cargo.toml` (`[workspace.package]`, `[workspace.lints]`).
+- Node 22+ only for the optional `ui/` bridge tests.
 
 ## Local Verification (CI Parity)
 
