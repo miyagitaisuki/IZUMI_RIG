@@ -1,11 +1,12 @@
 use crate::p2l_backend::P2lRigBackend;
-use crate::wav_lipsync::{lipsync_frames_from_wav, WavAudio};
+use crate::wav_lipsync::{lipsync_frames_from_wav, lipsync_frames_from_wav_with_profile, WavAudio};
 use izumi_avatar_core::backend::{MockRigBackend, RigBackend};
 use izumi_avatar_core::controller::AvatarController;
 use izumi_avatar_core::director::{DirectorCue, PerformanceDirector};
 use izumi_avatar_core::error::AvatarError;
 use izumi_avatar_core::lipsync::{LipSyncFrame, PcmLipSyncAnalyzer};
 use izumi_avatar_core::pose::HandPose;
+use izumi_avatar_core::vowel::VowelProfile;
 use sha2::{Digest, Sha256};
 
 /// Configuration for deterministic Remotion frame rendering (`RT-07`).
@@ -207,6 +208,29 @@ pub fn render_wav_sequence_sha256<B: FrameSinkBackend>(
     cues: &[Option<DirectorCue>],
 ) -> Result<String, AvatarError> {
     let lips = lipsync_frames_from_wav(audio, config.fps)?;
+    render_wav_lips(backend, config, audio, cues, lips)
+}
+
+/// [`render_wav_sequence_sha256`] with a per-voice vowel profile
+/// (`izumi_avatar_core::vowel_profiles::profile_for`), so the vowel visemes follow that voice.
+pub fn render_wav_sequence_sha256_with_profile<B: FrameSinkBackend>(
+    backend: B,
+    config: RemotionRenderConfig,
+    audio: &WavAudio,
+    cues: &[Option<DirectorCue>],
+    profile: &'static VowelProfile,
+) -> Result<String, AvatarError> {
+    let lips = lipsync_frames_from_wav_with_profile(audio, config.fps, profile)?;
+    render_wav_lips(backend, config, audio, cues, lips)
+}
+
+fn render_wav_lips<B: FrameSinkBackend>(
+    backend: B,
+    config: RemotionRenderConfig,
+    audio: &WavAudio,
+    cues: &[Option<DirectorCue>],
+    lips: Vec<LipSyncFrame>,
+) -> Result<String, AvatarError> {
     let frames: Vec<FrameInput<'_>> = lips
         .into_iter()
         .enumerate()

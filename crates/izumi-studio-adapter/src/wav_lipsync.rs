@@ -6,6 +6,7 @@
 
 use izumi_avatar_core::error::AvatarError;
 use izumi_avatar_core::lipsync::{LipSyncFrame, PcmLipSyncAnalyzer};
+use izumi_avatar_core::vowel::VowelProfile;
 
 fn err(msg: impl Into<String>) -> AvatarError {
     AvatarError::Backend(msg.into())
@@ -154,6 +155,32 @@ pub fn lipsync_frames_from_wav(
     audio: &WavAudio,
     fps: u32,
 ) -> Result<Vec<LipSyncFrame>, AvatarError> {
+    frames(
+        audio,
+        fps,
+        PcmLipSyncAnalyzer::new(audio.sample_rate, audio.channels),
+    )
+}
+
+/// [`lipsync_frames_from_wav`] with a per-voice vowel profile
+/// (`izumi_avatar_core::vowel_profiles::profile_for`); much more accurate on high-pitched voices.
+pub fn lipsync_frames_from_wav_with_profile(
+    audio: &WavAudio,
+    fps: u32,
+    profile: &'static VowelProfile,
+) -> Result<Vec<LipSyncFrame>, AvatarError> {
+    frames(
+        audio,
+        fps,
+        PcmLipSyncAnalyzer::with_profile(audio.sample_rate, audio.channels, profile),
+    )
+}
+
+fn frames(
+    audio: &WavAudio,
+    fps: u32,
+    mut analyzer: PcmLipSyncAnalyzer,
+) -> Result<Vec<LipSyncFrame>, AvatarError> {
     if fps == 0 {
         return Err(err("fps must be > 0"));
     }
@@ -161,7 +188,6 @@ pub fn lipsync_frames_from_wav(
     let total_frames = audio.samples.len() / ch;
     let frame_count =
         (total_frames as u64 * u64::from(fps)).div_ceil(u64::from(audio.sample_rate)) as usize;
-    let mut analyzer = PcmLipSyncAnalyzer::new(audio.sample_rate, audio.channels);
     let mut out = Vec::with_capacity(frame_count);
     for i in 0..frame_count {
         let start = (i as u64 * u64::from(audio.sample_rate) / u64::from(fps)) as usize;
