@@ -2,8 +2,10 @@ use izumi_avatar_core::backend::MockRigBackend;
 use izumi_avatar_core::director::DirectorCue;
 use izumi_studio_adapter::audio_query::VisemeTimeline;
 use izumi_studio_adapter::remotion::{
-    normalize_asset_rel_path, render_sequence_sha256, FrameInput, RemotionRenderConfig,
+    normalize_asset_rel_path, render_sequence_sha256, render_wav_sequence_sha256, FrameInput,
+    RemotionRenderConfig,
 };
+use izumi_studio_adapter::wav_lipsync::WavAudio;
 
 #[test]
 fn studio_adapter_end_to_end_remotion_determinism_and_paths() {
@@ -109,4 +111,29 @@ fn audio_query_timeline_drives_frames_deterministically() {
     let closed = render_sequence_sha256(MockRigBackend::default(), config, 24_000, 1, &pcm_only)
         .expect("pcm only");
     assert_ne!(run(&timeline), closed);
+}
+
+#[test]
+fn rendered_wav_drives_offline_pipeline_deterministically() {
+    let rate = 24_000_u32;
+    let tone = |amp: f32| -> Vec<f32> {
+        (0..rate as usize / 2)
+            .map(|n| amp * f32::sin(2.0 * std::f32::consts::PI * 700.0 * n as f32 / rate as f32))
+            .collect()
+    };
+    let mut speech = vec![0.0_f32; rate as usize / 4];
+    speech.extend(tone(0.5));
+    let speech = WavAudio::new(rate, 1, speech).expect("audio");
+    let silent = WavAudio::new(rate, 1, vec![0.0; speech.samples().len()]).expect("audio");
+    let config = RemotionRenderConfig {
+        fps: 30,
+        width: 16,
+        height: 16,
+        seed: 3,
+    };
+    let run = |a: &WavAudio| {
+        render_wav_sequence_sha256(MockRigBackend::default(), config, a, &[]).expect("render")
+    };
+    assert_eq!(run(&speech), run(&speech));
+    assert_ne!(run(&speech), run(&silent), "audio must move the mouth");
 }
