@@ -103,3 +103,12 @@ Nguyên nhân đã xác định:
 Mỗi vòng: bảng `vowel_report` trước/sau, danh sách khung lệch nghe được (giây, mong đợi vs
 thực tế), và quyết định còn mở. Mục tiêu cuối: bạn nghe một đoạn podcast render ra và thấy
 miệng khớp, không chỉ số liệu đẹp.
+
+## 7. Kết quả Bước C — Nagi podcast thực tế (2026-12-13)
+
+- **Engine:** AivisSpeech `1.2.0` (`http://127.0.0.1:10101`), speaker `NAGI` (`317489376`, style `ノーマル`).
+- **Thông số tổng hợp đạt nghiệm thu nghe:** `speedScale = 0.90`, `pauseLengthScale = 1.6`, `tempoDynamicsScale = 1.25` (kèm ngắt cụm bằng `、`; `speedScale = 1.0` mặc định đọc hơi dính và ngang).
+- **Đối chiếu 30 fps (`DEFAULT_VISEME_SMOOTHING_RADIUS = 1`):**
+  - `Sil` khớp đúng dấu ngắt câu; bộ lọc 3-frame giảm nhiễu giật 1 khung từ 40 xuống 15 trên mẫu `8.33s` (và tách mượt trên mẫu `9.72s`).
+  - Cụm khớp tốt: `こんにちは` (`O → ... → A`), `お礼の言葉から` (`O → E → U → O → A`).
+  - Điểm lệch còn mở để tune sâu hơn: `5.77–6.37s` ở cụm `練習しましょう` vẫn bị kẹt ở `E` (18 khung) do `NAGI.mean[3]` (`E`) nằm gần gốc tọa độ cepstrum khi gặp âm xát `しゅ/しょ`; đuôi `です。` vô thanh (`9.27–9.47s`) nghiêng về `E` nhẹ (`max_open = 0.21`).

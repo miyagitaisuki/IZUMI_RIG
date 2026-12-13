@@ -6,7 +6,10 @@
 use izumi_avatar_core::viseme::Viseme;
 use izumi_avatar_core::vowel::VowelEstimator;
 use izumi_avatar_core::vowel_profiles::profile_for;
-use izumi_studio_adapter::wav_lipsync::{lipsync_frames_from_wav_with_profile, WavAudio};
+use izumi_studio_adapter::wav_lipsync::{
+    lipsync_frames_from_wav_with_profile, lipsync_frames_from_wav_with_profile_smoothed, WavAudio,
+    DEFAULT_VISEME_SMOOTHING_RADIUS,
+};
 use std::path::PathBuf;
 
 const VOWELS: [&str; 5] = ["a", "i", "u", "e", "o"];
@@ -77,4 +80,26 @@ fn wav_path_with_profile_reports_the_right_viseme() {
         "{a}/{} frames are A",
         voiced.len()
     );
+}
+
+#[test]
+fn nagi_real_sentence_smoothed_covers_all_vowels_and_pauses() {
+    let p = dir().join("nagi/nagi_aiueo.wav");
+    let audio = WavAudio::parse(&std::fs::read(p).expect("fixture")).expect("wav");
+    let frames = lipsync_frames_from_wav_with_profile_smoothed(
+        &audio,
+        30,
+        profile_for("nagi").expect("nagi profile"),
+        DEFAULT_VISEME_SMOOTHING_RADIUS,
+    )
+    .expect("smoothed frames");
+
+    assert!(frames.len() >= 90);
+    assert!(frames.iter().any(|f| f.viseme == Viseme::Sil));
+    for v in Viseme::VOWELS {
+        assert!(
+            frames.iter().any(|f| f.viseme == v),
+            "expected {v:?} in nagi_aiueo.wav"
+        );
+    }
 }
