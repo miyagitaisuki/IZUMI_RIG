@@ -22,6 +22,8 @@ Both sources fill the same `LipSyncFrame` (`viseme` = `A/I/U/E/O/Sil`, `mouth_op
 
 **AivisSpeech (Podcast PR-01 / PR-07):** its README lists `consonant_length` / `vowel_length` as unsupported (always `0.0`), so `VisemeTimeline` refuses such a query with a clear error. For these voices the offline path runs the same LPC vowel estimator over the rendered WAV: `WavAudio::parse(bytes)` then `lipsync_frames_from_wav(&audio, fps)` (`izumi-studio-adapter::wav_lipsync`) gives one `LipSyncFrame` per video frame; or call `remotion::render_wav_sequence_sha256(backend, config, &audio, &cues)` to render straight from the WAV. `VisemeTimeline` stays available for engines that report real timings.
 
+**Optional offline viseme smoothing (`RT-06`-safe):** `lipsync_frames_from_wav_with_profile_smoothed(&audio, fps, profile, radius)` — or `smooth_viseme_labels(&mut frames, radius)` on frames you already have — majority-votes the `viseme` label over a `2·radius+1` window (`DEFAULT_VISEME_SMOOTHING_RADIUS = 1` → 3 frames, 33 ms at 30 fps; `0` disables). It only rewrites `viseme`: `mouth_open_y`, `mouth_form`, `rms` and the frame count are untouched, so the mouth still opens/closes on the same frame. `Sil` frames are hard boundaries — never relabelled, and no talking frame is ever turned into `Sil` — so pause in/out timing is preserved. It lives in `izumi-studio-adapter` only; the real-time `PcmLipSyncAnalyzer` in `avatar-core` is deliberately not involved (adding a 3-frame window there would cost 33-50 ms of latency and break the `RT-06` barge-in budget).
+
 ## License Boundaries
 
 - **Runtime (MIT):** `p2l-runtime` (`tsunehimatoi/psd2live`) and all crates in this repository are MIT-licensed and safe to embed statically in `IZUMI_TALK_RUST` and `IZUMI_STUDIO_RUST`.
