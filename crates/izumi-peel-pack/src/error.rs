@@ -10,6 +10,9 @@ pub enum PackError {
     #[error("invalid background `{0}` for layer peel; must not be `transparent`")]
     InvalidPeelBackground(String),
 
+    #[error("invalid image_size `{0}`; expected one of: 512px, 1K, 2K, 4K")]
+    InvalidImageSize(String),
+
     #[error("http timeout `{0}s` is below required minimum of 300s")]
     TimeoutTooLow(u64),
 
