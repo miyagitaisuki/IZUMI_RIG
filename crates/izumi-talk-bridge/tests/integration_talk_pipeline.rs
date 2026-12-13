@@ -73,13 +73,14 @@ fn talk_bridge_end_to_end_cue_lipsync_barge_in_and_budget() {
 
     // RT-08 + EC-11 live budget & single-active-model enforcement.
     let mut slot = LiveModelSlot::default();
-    slot.load("izumi", 1024).expect("load izumi");
-    assert!(slot.load("hana", 1024).is_err());
-    slot.switch("hana", 1024).expect("switch hana");
+    assert!(slot.load("izumi", 2049).is_err());
+    slot.load("izumi", 2048).expect("load izumi");
+    assert!(slot.load("hana", 2048).is_err());
+    slot.switch("hana", 2048).expect("switch hana");
     assert_eq!(slot.active_model_id(), Some("hana"));
 
     let mut guard = WebGlContextGuard::default();
-    guard.slot_mut().load("fumi", 1024).expect("load fumi");
+    guard.slot_mut().load("fumi", 2048).expect("load fumi");
     guard.on_context_lost();
     assert!(guard.is_render_paused());
     assert_eq!(guard.on_context_restored().as_deref(), Some("fumi"));
@@ -96,6 +97,7 @@ fn talk_bridge_end_to_end_cue_lipsync_barge_in_and_budget() {
         421_000_000,
         425_000_000,
     ];
-    verify_rt08_ram_budget(&cycles, 13_000).expect("within RT-08 budget");
-    assert!(verify_rt08_ram_budget(&cycles[..9], 13_000).is_err());
+    verify_rt08_ram_budget(&cycles, 28_672).expect("within RT-08 budget");
+    assert!(verify_rt08_ram_budget(&cycles, 28_673).is_err());
+    assert!(verify_rt08_ram_budget(&cycles[..9], 28_672).is_err());
 }
