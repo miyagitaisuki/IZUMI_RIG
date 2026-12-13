@@ -329,3 +329,47 @@ fn pack_rejects_canvas_mismatch_and_normalizes_with_resize_flag() {
     let stderr = String::from_utf8_lossy(&resized.stderr);
     assert!(stderr.contains("resized face"), "stderr: {stderr}");
 }
+
+#[test]
+fn image_size_flag_prints_in_dry_run_and_rejects_invalid_preset() {
+    let dir = tmp("image_size");
+    let input = dir.join("base.png");
+    write_rgba(&input, &peel_image());
+    let out_dir = dir.join("out");
+
+    let ok = run_dry(
+        &[
+            "peel",
+            "--input",
+            input.to_str().expect("path"),
+            "--prompt",
+            "peel mouth",
+            "--out-dir",
+            out_dir.to_str().expect("path"),
+            "--image-size",
+            "2K",
+            "--dry-run",
+        ],
+        &[],
+    );
+    assert!(ok.status.success(), "{ok:?}");
+    let out = stdout(&ok);
+    assert!(out.contains("image_size: 2K"), "stdout: {out}");
+
+    let bad = run_dry(
+        &[
+            "peel",
+            "--input",
+            input.to_str().expect("path"),
+            "--prompt",
+            "peel mouth",
+            "--out-dir",
+            out_dir.to_str().expect("path"),
+            "--image-size",
+            "3K",
+            "--dry-run",
+        ],
+        &[],
+    );
+    assert!(!bad.status.success(), "invalid image_size must fail closed");
+}

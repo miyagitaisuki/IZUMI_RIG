@@ -118,6 +118,50 @@ impl ThinkingLevel {
     }
 }
 
+/// Supported output `image_size` presets for Nano Banana (`response_format.image_size`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum ImageSize {
+    Px512,
+    K1,
+    K2,
+    K4,
+}
+
+impl ImageSize {
+    pub fn parse(raw: &str) -> Result<Self, PackError> {
+        match raw.trim().to_ascii_lowercase().as_str() {
+            "512px" => Ok(Self::Px512),
+            "1k" => Ok(Self::K1),
+            "2k" => Ok(Self::K2),
+            "4k" => Ok(Self::K4),
+            _ => Err(PackError::InvalidImageSize(raw.to_owned())),
+        }
+    }
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Px512 => "512px",
+            Self::K1 => "1K",
+            Self::K2 => "2K",
+            Self::K4 => "4K",
+        }
+    }
+}
+
+/// Attaches `response_format.image_size` onto a built peel or hard-mask payload when specified.
+pub fn apply_image_size(payload: &mut Value, image_size: Option<ImageSize>) {
+    let Some(size) = image_size else {
+        return;
+    };
+    if let Some(rf) = payload
+        .get_mut("generation_config")
+        .and_then(|c| c.get_mut("response_format"))
+        .and_then(Value::as_object_mut)
+    {
+        rf.insert("image_size".to_owned(), json!(size.as_str()));
+    }
+}
+
 /// Validates a JSON payload recursively against Nano Banana 3 HTTP 400 constraints (RT-01).
 pub fn validate_payload_json(payload: &Value) -> Result<(), PackError> {
     if let Some(obj) = payload.as_object() {
@@ -332,6 +376,14 @@ pub fn dry_run_summary(payload: &Value, settings: &ApiSettings) -> String {
         .and_then(Value::as_str)
     {
         let _ = writeln!(out, "thinking_level: {level}");
+    }
+    if let Some(size) = payload
+        .get("generation_config")
+        .and_then(|c| c.get("response_format"))
+        .and_then(|rf| rf.get("image_size"))
+        .and_then(Value::as_str)
+    {
+        let _ = writeln!(out, "image_size: {size}");
     }
     match payload
         .get("previous_interaction_id")
@@ -834,5 +886,34 @@ mod tests {
             !summary.contains(&encoded[..64.min(encoded.len())]),
             "summary must not print image data"
         );
+    }
+
+    #[test]
+    fn image_size_parses_presets_and_attaches_to_payload_and_summary() {
+        assert_eq!(ImageSize::parse("2K").expect("2K"), ImageSize::K2);
+        assert_eq!(ImageSize::parse("2k").expect("2k"), ImageSize::K2);
+        assert_eq!(ImageSize::parse("512px").expect("512px"), ImageSize::Px512);
+        assert!(ImageSize::parse("3K").is_err());
+
+        let png = solid_png(64, 64, 255);
+        let settings = ApiSettings::from_values("model-x", "rev-y");
+        let mut payload = build_layer_peel_payload_with(
+            &settings,
+            &png,
+            "peel",
+            None,
+            ThinkingLevel::High,
+            "auto",
+            None,
+        )
+        .expect("payload");
+        apply_image_size(&mut payload, Some(ImageSize::K2));
+        validate_payload_json(&payload).expect("valid payload");
+        assert_eq!(
+            payload["generation_config"]["response_format"]["image_size"],
+            "2K"
+        );
+        let summary = dry_run_summary(&payload, &settings);
+        assert!(summary.contains("image_size: 2K"), "summary: {summary}");
     }
 }

@@ -4,8 +4,8 @@ use image::ImageFormat;
 use izumi_peel_pack::alpha::{decode_straight_rgba_srgb, encode_png_rgba};
 use izumi_peel_pack::error::PackError;
 use izumi_peel_pack::nano_banana::{
-    build_hard_mask_payload_with, build_layer_peel_payload_with, dry_run_summary,
-    preserve_mask_seam, ApiSettings, NanoBananaClient, ThinkingLevel, MIN_TIMEOUT_SECS,
+    apply_image_size, build_hard_mask_payload_with, build_layer_peel_payload_with, dry_run_summary,
+    preserve_mask_seam, ApiSettings, ImageSize, NanoBananaClient, ThinkingLevel, MIN_TIMEOUT_SECS,
 };
 use izumi_peel_pack::pack::{pack_directory, LayerVocabulary, PackOptions};
 use std::fs;
@@ -47,6 +47,9 @@ enum Command {
         /// Read the system instruction from a file (equivalent to `--system-instruction @PATH`).
         #[arg(long)]
         system_instruction_file: Option<PathBuf>,
+        /// Output image size preset (`512px`, `1K`, `2K`, `4K`).
+        #[arg(long)]
+        image_size: Option<String>,
     },
     /// Generate a Hand Swap Variant using Binary Hard Mask on an opaque 2048x2048 base_image.
     HardMask {
@@ -66,6 +69,9 @@ enum Command {
         /// network or reading `GEMINI_API_KEY`.
         #[arg(long)]
         dry_run: bool,
+        /// Output image size preset (`512px`, `1K`, `2K`, `4K`).
+        #[arg(long)]
+        image_size: Option<String>,
     },
     /// Strip alpha < 16, crop bounding boxes, and write parts/*.png + layout.json (psd2live-layout v1).
     Pack {
@@ -104,12 +110,14 @@ fn main() -> Result<()> {
             dry_run,
             system_instruction,
             system_instruction_file,
+            image_size,
         } => {
+            let parsed_size = image_size.as_deref().map(ImageSize::parse).transpose()?;
             let instruction =
                 resolve_system_instruction(system_instruction, system_instruction_file)?;
             let bytes = fs::read(&input).with_context(|| format!("read {}", input.display()))?;
             let settings = ApiSettings::from_env();
-            let payload = build_layer_peel_payload_with(
+            let mut payload = build_layer_peel_payload_with(
                 &settings,
                 &bytes,
                 &prompt,
@@ -118,6 +126,7 @@ fn main() -> Result<()> {
                 "auto",
                 instruction.as_deref(),
             )?;
+            apply_image_size(&mut payload, parsed_size);
             if dry_run {
                 print!("{}", dry_run_summary(&payload, &settings));
                 return Ok(());
@@ -140,7 +149,9 @@ fn main() -> Result<()> {
             out_dir,
             timeout_secs,
             dry_run,
+            image_size,
         } => {
+            let parsed_size = image_size.as_deref().map(ImageSize::parse).transpose()?;
             let base_bytes = fs::read(&base).with_context(|| format!("read {}", base.display()))?;
             let mask_bytes = fs::read(&mask).with_context(|| format!("read {}", mask.display()))?;
             let ref_bytes = hand_rest_ref
@@ -148,7 +159,7 @@ fn main() -> Result<()> {
                 .map(|p| fs::read(p).with_context(|| format!("read {}", p.display())))
                 .transpose()?;
             let settings = ApiSettings::from_env();
-            let payload = build_hard_mask_payload_with(
+            let mut payload = build_hard_mask_payload_with(
                 &settings,
                 &base_bytes,
                 &mask_bytes,
@@ -156,6 +167,7 @@ fn main() -> Result<()> {
                 &prompt,
                 ThinkingLevel::High,
             )?;
+            apply_image_size(&mut payload, parsed_size);
             if dry_run {
                 print!("{}", dry_run_summary(&payload, &settings));
                 return Ok(());
