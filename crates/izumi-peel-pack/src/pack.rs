@@ -20,9 +20,9 @@ use std::path::{Path, PathBuf};
 pub const UNKNOWN_RANK: usize = 999;
 
 /// Normalized stems whose near-white pixels are legitimate (`EC-01` false positives):
-/// eye whites, teeth/tongue/mouth interiors and hands.
+/// eye whites, nose, teeth/tongue/mouth interiors and hands.
 const SMALL_LAYER_STEMS: &[&str] = &[
-    "eyewhite", "irides", "iris", "eyelash", "eyebrow", "mouth", "tooth", "tongue",
+    "eyewhite", "irides", "iris", "eyelash", "eyebrow", "nose", "mouth", "tooth", "tongue",
 ];
 
 /// True when `stem` (raw file stem) names a small layer that must not be gated on white fringe.
@@ -74,6 +74,9 @@ const DEFAULT_RULES: &[(&str, usize, Option<&str>)] = &[
     ("ear", 20, Some("head")),
     ("ears", 20, Some("head")),
     ("neck", 30, None),
+    ("footwear", 34, None),
+    ("legwear", 36, None),
+    ("bottomwear", 38, None),
     ("topwear", 40, None),
     ("body", 40, None),
     ("face", 50, Some("head")),
@@ -88,6 +91,7 @@ const DEFAULT_RULES: &[(&str, usize, Option<&str>)] = &[
     ("tooth", 85, Some("head")),
     ("tongue", 85, Some("head")),
     ("hand", 90, Some("hand_system")),
+    ("handwear", 90, Some("hand_system")),
     ("arm", 90, Some("hand_system")),
     ("side_hair", 95, Some("head")),
     ("front_hair", 100, Some("head")),
@@ -128,7 +132,8 @@ impl LayerVocabulary {
     }
 
     /// Returns `(rank, group)` using exact match after stripping `_l/_r/_left/_right`
-    /// and trailing `_<digits>`. Unknown names yield `None`.
+    /// (or `-l/-r/-left/-right` from `see-through --tblr_split`) and trailing `_<digits>`/`-<digits>`.
+    /// Unknown names yield `None`.
     pub fn lookup(&self, stem: &str) -> Option<(usize, Option<&str>)> {
         let lower = stem.to_ascii_lowercase();
         let candidates = [lower.clone(), normalize_stem(&lower)];
@@ -142,9 +147,9 @@ impl LayerVocabulary {
 
 fn normalize_stem(lower: &str) -> String {
     let mut s = lower;
-    // Strip trailing `_<digits>` first, then a side suffix (so `hand_l_2` works).
+    // Strip trailing `_<digits>` / `-<digits>` first, then a side suffix (so `hand_l_2` and `eyewhite-l` work).
     for _ in 0..2 {
-        if let Some((head, tail)) = s.rsplit_once('_') {
+        if let Some((head, tail)) = s.rsplit_once(['_', '-']) {
             let is_num = !tail.is_empty() && tail.bytes().all(|b| b.is_ascii_digit());
             if is_num || matches!(tail, "l" | "r" | "left" | "right") {
                 s = head;
@@ -653,10 +658,13 @@ mod tests {
     fn small_layer_stems_are_classified_after_normalization() {
         for stem in [
             "eyewhite",
+            "eyewhite-l",
             "irides_l",
+            "irides-r",
             "iris_r",
             "eyelash_2",
             "eyebrow",
+            "nose",
             "mouth",
             "tooth",
             "tongue",
@@ -665,8 +673,42 @@ mod tests {
         ] {
             assert!(is_small_layer_stem(stem), "{stem} should be small");
         }
-        for stem in ["face", "front_hair", "body", "handle", "back_hair"] {
+        for stem in [
+            "face",
+            "front_hair",
+            "body",
+            "handle",
+            "handwear-l",
+            "back_hair",
+        ] {
             assert!(!is_small_layer_stem(stem), "{stem} should not be small");
         }
+    }
+
+    #[test]
+    fn vocabulary_matches_seethrough_hyphen_splits_and_body_layers() {
+        let vocab = LayerVocabulary::default();
+        for (stem, expected_group) in [
+            ("ears-l", Some("head")),
+            ("ears-r", Some("head")),
+            ("eyewhite-l", Some("head/eyes")),
+            ("irides-r", Some("head/eyes")),
+            ("eyelash-l", Some("head/eyes")),
+            ("eyebrow-r", Some("head")),
+            ("handwear-l", Some("hand_system")),
+            ("handwear-r", Some("hand_system")),
+            ("bottomwear", None),
+            ("legwear", None),
+            ("footwear", None),
+        ] {
+            let (rank, group) = vocab
+                .lookup(stem)
+                .unwrap_or_else(|| panic!("{stem} should match vocabulary"));
+            assert!(rank < UNKNOWN_RANK, "{stem} rank {rank} should be known");
+            assert_eq!(group, expected_group, "{stem} group");
+        }
+        let eyewhite_rank = vocab.lookup("eyewhite-l").expect("eyewhite-l").0;
+        let front_hair_rank = vocab.lookup("front_hair").expect("front_hair").0;
+        assert!(eyewhite_rank < front_hair_rank);
     }
 }
