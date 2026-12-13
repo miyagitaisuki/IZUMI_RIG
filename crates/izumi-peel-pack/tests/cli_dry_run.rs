@@ -325,7 +325,8 @@ fn pack_rejects_canvas_mismatch_and_normalizes_with_resize_flag() {
     assert!(resized.status.success(), "{resized:?}");
     let layout = fs::read_to_string(out.join("layout.json")).expect("layout");
     let json: serde_json::Value = serde_json::from_str(&layout).expect("json");
-    assert_eq!(json["canvas"]["width"], 64.0);
+    assert_eq!(json["canvas"]["width"], 64);
+    assert!(json["canvas"]["width"].is_u64());
     let stderr = String::from_utf8_lossy(&resized.stderr);
     assert!(stderr.contains("resized face"), "stderr: {stderr}");
 }
