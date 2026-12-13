@@ -2,7 +2,7 @@
 //! write `parts/*.png` + `layout.json` (`psd2live-layout` v1).
 
 use crate::alpha::{
-    decode_straight_rgba_srgb, encode_png_rgba, strip_alpha_noise_and_crop,
+    audit_layer_alpha, decode_straight_rgba_srgb, encode_png_rgba, strip_alpha_noise_and_crop,
     verify_no_stray_low_alpha,
 };
 use crate::error::PackError;
@@ -10,6 +10,7 @@ use crate::manifest::{
     validate_manifest_and_assets, validate_raw_manifest_json, Canvas, GroupEntry, ImageRef,
     LayerEntry, LayoutManifest,
 };
+use image::imageops::FilterType;
 use serde::Deserialize;
 use std::collections::{BTreeMap, HashSet};
 use std::fs;
@@ -17,6 +18,42 @@ use std::path::{Path, PathBuf};
 
 /// Rank used for layers whose name is not in the vocabulary (drawn last, no group).
 pub const UNKNOWN_RANK: usize = 999;
+
+/// Normalized stems whose near-white pixels are legitimate (`EC-01` false positives):
+/// eye whites, teeth/tongue/mouth interiors and hands.
+const SMALL_LAYER_STEMS: &[&str] = &[
+    "eyewhite", "irides", "iris", "eyelash", "eyebrow", "mouth", "tooth", "tongue",
+];
+
+/// True when `stem` (raw file stem) names a small layer that must not be gated on white fringe.
+pub fn is_small_layer_stem(stem: &str) -> bool {
+    let lower = stem.to_ascii_lowercase();
+    let normalized = normalize_stem(&lower);
+    SMALL_LAYER_STEMS.contains(&normalized.as_str())
+        || normalized == "hand"
+        || normalized.starts_with("hand_")
+}
+
+/// Options for one packing run.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct PackOptions {
+    /// Canvas size declared in `layout.json`; also the required layer image size (`EC-03`).
+    pub canvas: (f64, f64),
+    /// Resize mismatching layers to the canvas with Lanczos3 instead of failing (`EC-03`).
+    pub resize_to_canvas: bool,
+    /// Fail closed when a regular layer breaks the `RT-02` alpha gate.
+    pub strict_alpha: bool,
+}
+
+impl PackOptions {
+    pub fn new(canvas: (f64, f64)) -> Self {
+        Self {
+            canvas,
+            resize_to_canvas: false,
+            strict_alpha: false,
+        }
+    }
+}
 
 /// One vocabulary entry: painter's rank plus optional group path.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
@@ -140,7 +177,7 @@ pub fn pack_directory(
     name: &str,
     input_dir: &Path,
     out_dir: &Path,
-    canvas: (f64, f64),
+    options: PackOptions,
     vocab: &LayerVocabulary,
 ) -> Result<Vec<String>, PackError> {
     let io_err = |path: &Path| {
@@ -181,7 +218,7 @@ pub fn pack_directory(
     // a half-written (or stale-mixed) output directory behind.
     let staging = staging_dir(out_dir);
     let _ = fs::remove_dir_all(&staging);
-    let result = build_into(name, &inputs, &staging, canvas, vocab);
+    let result = build_into(name, &inputs, &staging, options, vocab);
     match result {
         Ok(unknown) => {
             // Replace only what we own (`parts/`, `layout.json`); never wipe `out_dir`.
@@ -216,13 +253,21 @@ fn build_into(
     name: &str,
     inputs: &[(String, PathBuf)],
     root: &Path,
-    canvas: (f64, f64),
+    options: PackOptions,
     vocab: &LayerVocabulary,
 ) -> Result<Vec<String>, PackError> {
     let io_err = |path: &Path| {
         let path = path.to_path_buf();
         move |source| PackError::Io { path, source }
     };
+    let canvas_w = options.canvas.0 as u32;
+    let canvas_h = options.canvas.1 as u32;
+    if canvas_w == 0 || canvas_h == 0 {
+        return Err(PackError::ManifestValidation(format!(
+            "canvas must be at least 1x1, got {}x{}",
+            options.canvas.0, options.canvas.1
+        )));
+    }
     let parts_dir = root.join("parts");
     fs::create_dir_all(&parts_dir).map_err(io_err(&parts_dir))?;
 
@@ -231,8 +276,49 @@ fn build_into(
     for (stem, path) in inputs {
         let raw = fs::read(path).map_err(io_err(path))?;
         let mut img = decode_straight_rgba_srgb(&raw)?;
+
+        // `EC-03`: every layer must share the canvas size unless explicitly renormalized.
+        let (img_w, img_h) = img.dimensions();
+        if (img_w, img_h) != (canvas_w, canvas_h) {
+            if !options.resize_to_canvas {
+                return Err(PackError::LayerDimensionMismatch {
+                    path: path.clone(),
+                    actual_w: img_w,
+                    actual_h: img_h,
+                    canvas_w,
+                    canvas_h,
+                });
+            }
+            eprintln!(
+                "warning: resized {stem} from {img_w}x{img_h} to {canvas_w}x{canvas_h} \
+                 (--resize-to-canvas, Lanczos3)"
+            );
+            img = image::imageops::resize(&img, canvas_w, canvas_h, FilterType::Lanczos3);
+        }
+
         let (cropped, rect) = strip_alpha_noise_and_crop(&mut img)?;
         verify_no_stray_low_alpha(&cropped)?;
+
+        let is_small_layer = is_small_layer_stem(stem);
+        let audit = audit_layer_alpha(&cropped, is_small_layer);
+        if audit.stray_islands > 0 {
+            eprintln!(
+                "warning: {stem}: {} stray alpha island(s) smaller than {} px \
+                 (EC-01 dust, check the peel pass)",
+                audit.stray_islands,
+                crate::alpha::STRAY_ISLAND_MAX_PIXELS
+            );
+        }
+        if !audit.passes() {
+            let detail = audit.failures().join("; ");
+            if options.strict_alpha && !is_small_layer {
+                return Err(PackError::AlphaGateFailed {
+                    stem: stem.clone(),
+                    detail,
+                });
+            }
+            eprintln!("warning: {stem}: alpha gate RT-02 not met -> {detail}");
+        }
 
         let rel_path = format!("parts/{stem}.png");
         let out_png = root.join(&rel_path);
@@ -272,8 +358,8 @@ fn build_into(
         version: 1,
         name: name.to_owned(),
         canvas: Canvas {
-            width: canvas.0,
-            height: canvas.1,
+            width: options.canvas.0,
+            height: options.canvas.1,
         },
         groups: vec![
             group_entry("head"),
@@ -347,7 +433,7 @@ mod tests {
             "t",
             &input,
             &out,
-            (2048.0, 2048.0),
+            PackOptions::new((32.0, 32.0)),
             &LayerVocabulary::default(),
         )
         .expect("pack");
@@ -378,7 +464,7 @@ mod tests {
             "t",
             &input,
             &out,
-            (2048.0, 2048.0),
+            PackOptions::new((32.0, 32.0)),
             &LayerVocabulary::default(),
         )
         .expect_err("duplicate");
@@ -395,19 +481,19 @@ mod tests {
             "t",
             &input,
             &out,
-            (2048.0, 2048.0),
+            PackOptions::new((32.0, 32.0)),
             &LayerVocabulary::default(),
         )
         .expect("first pack");
         // Second run has a fully transparent layer -> EmptyLayerPixels.
         let bad = tmp("in_fail2");
-        let blank = RgbaImage::from_pixel(8, 8, Rgba([0, 0, 0, 0]));
+        let blank = RgbaImage::from_pixel(32, 32, Rgba([0, 0, 0, 0]));
         fs::write(bad.join("face.png"), encode_png_rgba(&blank).expect("png")).expect("write");
         let err = pack_directory(
             "t",
             &bad,
             &out,
-            (2048.0, 2048.0),
+            PackOptions::new((32.0, 32.0)),
             &LayerVocabulary::default(),
         )
         .expect_err("empty layer");
@@ -423,9 +509,9 @@ mod tests {
         write_layer(&input, "face.png");
         write_layer(&input, "nose.png");
         let v = LayerVocabulary::default();
-        pack_directory("t", &input, &out, (2048.0, 2048.0), &v).expect("first");
+        pack_directory("t", &input, &out, PackOptions::new((32.0, 32.0)), &v).expect("first");
         fs::remove_file(input.join("nose.png")).expect("rm");
-        pack_directory("t", &input, &out, (2048.0, 2048.0), &v).expect("second");
+        pack_directory("t", &input, &out, PackOptions::new((32.0, 32.0)), &v).expect("second");
         assert!(!out.join("parts/nose.png").exists());
     }
 
@@ -437,5 +523,150 @@ mod tests {
         let v = LayerVocabulary::from_json_file(&f).expect("load");
         assert_eq!(v.lookup("tear_drop"), Some((77, Some("head"))));
         assert_eq!(v.lookup("face"), Some((50, Some("head"))));
+    }
+
+    fn write_sprite(dir: &Path, file: &str, w: u32, h: u32) {
+        let mut img = RgbaImage::from_pixel(w, h, Rgba([0, 0, 0, 0]));
+        for y in 8..h.min(24) {
+            for x in 8..w.min(24) {
+                img.put_pixel(x, y, Rgba([10, 20, 30, 255]));
+            }
+        }
+        fs::write(dir.join(file), encode_png_rgba(&img).expect("png")).expect("write");
+    }
+
+    #[test]
+    fn ec03_rejects_layer_that_does_not_match_canvas() {
+        let input = tmp("in_ec03_bad");
+        let out = tmp("out_ec03_bad").join("pack");
+        write_sprite(&input, "face.png", 32, 32);
+        write_sprite(&input, "nose.png", 40, 40);
+        let err = pack_directory(
+            "t",
+            &input,
+            &out,
+            PackOptions::new((32.0, 32.0)),
+            &LayerVocabulary::default(),
+        )
+        .expect_err("EC-03 must reject the mismatched layer");
+        match err {
+            PackError::LayerDimensionMismatch {
+                actual_w,
+                actual_h,
+                canvas_w,
+                canvas_h,
+                ..
+            } => assert_eq!((actual_w, actual_h, canvas_w, canvas_h), (40, 40, 32, 32)),
+            other => panic!("unexpected error: {other}"),
+        }
+        assert!(!out.exists(), "no output on a rejected pack");
+    }
+
+    #[test]
+    fn ec03_resize_to_canvas_normalizes_and_keeps_rect_valid() {
+        let input = tmp("in_ec03_ok");
+        let out = tmp("out_ec03_ok").join("pack");
+        write_sprite(&input, "face.png", 32, 32);
+        write_sprite(&input, "nose.png", 40, 40);
+        let mut options = PackOptions::new((32.0, 32.0));
+        options.resize_to_canvas = true;
+        let unknown = pack_directory("t", &input, &out, options, &LayerVocabulary::default())
+            .expect("resize then pack");
+        assert!(unknown.is_empty());
+
+        let json: serde_json::Value =
+            serde_json::from_str(&fs::read_to_string(out.join("layout.json")).expect("read"))
+                .expect("json");
+        assert_eq!(json["canvas"]["width"], 32.0);
+        for layer in json["layers"].as_array().expect("layers") {
+            let rect = &layer["rect"];
+            let left = rect["left"].as_f64().expect("left");
+            let top = rect["top"].as_f64().expect("top");
+            let width = rect["width"].as_f64().expect("width");
+            let height = rect["height"].as_f64().expect("height");
+            assert!(left >= 0.0 && top >= 0.0);
+            assert!(left + width <= 32.0 && top + height <= 32.0);
+            assert!(width > 0.0 && height > 0.0);
+        }
+        assert!(!staging_dir(&out).exists());
+    }
+
+    fn write_fringed_layer(dir: &Path, file: &str) {
+        let mut img = RgbaImage::from_pixel(32, 32, Rgba([0, 0, 0, 0]));
+        for y in 8..24 {
+            for x in 8..24 {
+                img.put_pixel(x, y, Rgba([10, 20, 30, 255]));
+            }
+        }
+        // Near-white semi-transparent rim: 16 of 256 visible pixels => 6.25% >> 0.8%.
+        for x in 8..24 {
+            img.put_pixel(x, 7, Rgba([250, 250, 250, 128]));
+        }
+        fs::write(dir.join(file), encode_png_rgba(&img).expect("png")).expect("write");
+    }
+
+    #[test]
+    fn rt02_warns_by_default_and_fails_with_strict_alpha() {
+        let input = tmp("in_strict");
+        let out = tmp("out_strict").join("pack");
+        write_fringed_layer(&input, "face.png");
+        write_fringed_layer(&input, "mouth.png");
+
+        let lenient = pack_directory(
+            "t",
+            &input,
+            &out,
+            PackOptions::new((32.0, 32.0)),
+            &LayerVocabulary::default(),
+        );
+        assert!(lenient.is_ok(), "default packing warns, it does not fail");
+
+        let mut strict = PackOptions::new((32.0, 32.0));
+        strict.strict_alpha = true;
+        let err = pack_directory("t", &input, &out, strict, &LayerVocabulary::default())
+            .expect_err("strict alpha must fail on the big layer");
+        match err {
+            PackError::AlphaGateFailed { stem, detail } => {
+                assert_eq!(stem, "face");
+                assert!(detail.contains("white_fringe"), "detail: {detail}");
+            }
+            other => panic!("unexpected error: {other}"),
+        }
+        assert!(
+            out.join("layout.json").exists(),
+            "previous output stays intact"
+        );
+    }
+
+    #[test]
+    fn rt02_strict_alpha_ignores_small_layers() {
+        let input = tmp("in_strict_small");
+        let out = tmp("out_strict_small").join("pack");
+        write_fringed_layer(&input, "eyewhite.png");
+        let mut strict = PackOptions::new((32.0, 32.0));
+        strict.strict_alpha = true;
+        pack_directory("t", &input, &out, strict, &LayerVocabulary::default())
+            .expect("eyewhite is a small layer: near-white is expected");
+    }
+
+    #[test]
+    fn small_layer_stems_are_classified_after_normalization() {
+        for stem in [
+            "eyewhite",
+            "irides_l",
+            "iris_r",
+            "eyelash_2",
+            "eyebrow",
+            "mouth",
+            "tooth",
+            "tongue",
+            "hand_l",
+            "hand_r_3",
+        ] {
+            assert!(is_small_layer_stem(stem), "{stem} should be small");
+        }
+        for stem in ["face", "front_hair", "body", "handle", "back_hair"] {
+            assert!(!is_small_layer_stem(stem), "{stem} should not be small");
+        }
     }
 }

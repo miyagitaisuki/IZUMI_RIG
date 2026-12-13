@@ -13,7 +13,53 @@ pub const INTERACTIONS_ENDPOINT: &str =
     "https://generativelanguage.googleapis.com/v1beta/interactions";
 pub const API_REVISION: &str = "2026-05-20";
 pub const MODEL_ID: &str = "gemini-nano-banana-3";
+/// Environment variable overriding [`MODEL_ID`].
+pub const MODEL_ID_ENV: &str = "IZUMI_NB_MODEL";
+/// Environment variable overriding [`API_REVISION`].
+pub const API_REVISION_ENV: &str = "IZUMI_NB_API_REVISION";
 pub const MIN_TIMEOUT_SECS: u64 = 300;
+/// File written next to the layer outputs, holding the interaction id of that run.
+pub const INTERACTION_ID_FILE: &str = "interaction_id.txt";
+
+/// Reads `name` from the environment, falling back to `default` when it is unset or blank.
+pub fn resolve_env(name: &str, default: &str) -> String {
+    match std::env::var(name) {
+        Ok(value) if !value.trim().is_empty() => value.trim().to_owned(),
+        _ => default.to_owned(),
+    }
+}
+
+/// Model id + `Api-Revision` header used for one request, resolved from the environment by
+/// [`ApiSettings::from_env`] or set explicitly for tests and dry runs.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ApiSettings {
+    pub model: String,
+    pub api_revision: String,
+}
+
+impl ApiSettings {
+    pub fn from_values(model: impl Into<String>, api_revision: impl Into<String>) -> Self {
+        Self {
+            model: model.into(),
+            api_revision: api_revision.into(),
+        }
+    }
+
+    /// `IZUMI_NB_MODEL` / `IZUMI_NB_API_REVISION`, each falling back to its default when blank.
+    pub fn from_env() -> Self {
+        Self {
+            model: resolve_env(MODEL_ID_ENV, MODEL_ID),
+            api_revision: resolve_env(API_REVISION_ENV, API_REVISION),
+        }
+    }
+}
+
+impl Default for ApiSettings {
+    fn default() -> Self {
+        Self::from_env()
+    }
+}
+
 /// Total attempts (first try + retries) for transient failures.
 pub const MAX_ATTEMPTS: u32 = 3;
 const BASE_BACKOFF: Duration = Duration::from_secs(2);
@@ -98,13 +144,35 @@ pub fn validate_payload_json(payload: &Value) -> Result<(), PackError> {
     Ok(())
 }
 
-/// Builds a validated Iterative Layer Peel payload for `POST /v1beta/interactions`.
+/// Builds a validated Iterative Layer Peel payload using the environment-configured settings.
 pub fn build_layer_peel_payload(
     image_png_bytes: &[u8],
     prompt: &str,
     previous_interaction_id: Option<&str>,
     thinking_level: ThinkingLevel,
     background: &str,
+    system_instruction: Option<&str>,
+) -> Result<Value, PackError> {
+    build_layer_peel_payload_with(
+        &ApiSettings::from_env(),
+        image_png_bytes,
+        prompt,
+        previous_interaction_id,
+        thinking_level,
+        background,
+        system_instruction,
+    )
+}
+
+/// Builds a validated Iterative Layer Peel payload for `POST /v1beta/interactions`.
+pub fn build_layer_peel_payload_with(
+    settings: &ApiSettings,
+    image_png_bytes: &[u8],
+    prompt: &str,
+    previous_interaction_id: Option<&str>,
+    thinking_level: ThinkingLevel,
+    background: &str,
+    system_instruction: Option<&str>,
 ) -> Result<Value, PackError> {
     if background.eq_ignore_ascii_case("transparent") {
         return Err(PackError::InvalidPeelBackground(background.to_owned()));
@@ -112,7 +180,7 @@ pub fn build_layer_peel_payload(
 
     let encoded = BASE64.encode(image_png_bytes);
     let mut payload = json!({
-        "model": MODEL_ID,
+        "model": settings.model,
         "input": [
             { "type": "text", "text": prompt },
             { "type": "image", "data": encoded, "mime_type": "image/png" }
@@ -132,6 +200,14 @@ pub fn build_layer_peel_payload(
             obj.insert("previous_interaction_id".to_owned(), json!(prev_id));
         }
     }
+    if let Some(instruction) = system_instruction {
+        let trimmed = instruction.trim();
+        if !trimmed.is_empty() {
+            if let Some(obj) = payload.as_object_mut() {
+                obj.insert("system_instruction".to_owned(), json!(trimmed));
+            }
+        }
+    }
 
     validate_payload_json(&payload)?;
     Ok(payload)
@@ -139,6 +215,25 @@ pub fn build_layer_peel_payload(
 
 /// Validates opaque `base_image` + lossless `mask` invariants and builds Hard Mask payload (RT-01).
 pub fn build_hard_mask_payload(
+    base_png_bytes: &[u8],
+    mask_png_bytes: &[u8],
+    hand_rest_ref_png: Option<&[u8]>,
+    prompt: &str,
+    thinking_level: ThinkingLevel,
+) -> Result<Value, PackError> {
+    build_hard_mask_payload_with(
+        &ApiSettings::from_env(),
+        base_png_bytes,
+        mask_png_bytes,
+        hand_rest_ref_png,
+        prompt,
+        thinking_level,
+    )
+}
+
+/// Same as [`build_hard_mask_payload`] with explicit model/revision settings.
+pub fn build_hard_mask_payload_with(
+    settings: &ApiSettings,
     base_png_bytes: &[u8],
     mask_png_bytes: &[u8],
     hand_rest_ref_png: Option<&[u8]>,
@@ -199,7 +294,7 @@ pub fn build_hard_mask_payload(
     }
 
     let payload = json!({
-        "model": MODEL_ID,
+        "model": settings.model,
         "input": inputs,
         "generation_config": {
             "thinking_level": thinking_level.as_str(),
@@ -209,6 +304,92 @@ pub fn build_hard_mask_payload(
     });
     validate_payload_json(&payload)?;
     Ok(payload)
+}
+
+/// Renders a `--dry-run` summary of a built payload: endpoint, revision, model, thinking level,
+/// previous interaction id and the input images (count + base64 length only, never the data).
+pub fn dry_run_summary(payload: &Value, settings: &ApiSettings) -> String {
+    use std::fmt::Write as _;
+
+    let mut out = String::new();
+    let _ = writeln!(
+        out,
+        "dry-run: payload built and validated (RT-01); no network call"
+    );
+    let _ = writeln!(out, "endpoint: {INTERACTIONS_ENDPOINT}");
+    let _ = writeln!(out, "api_revision: {}", settings.api_revision);
+    let _ = writeln!(
+        out,
+        "model: {}",
+        payload
+            .get("model")
+            .and_then(Value::as_str)
+            .unwrap_or("(none)")
+    );
+    if let Some(level) = payload
+        .get("generation_config")
+        .and_then(|c| c.get("thinking_level"))
+        .and_then(Value::as_str)
+    {
+        let _ = writeln!(out, "thinking_level: {level}");
+    }
+    match payload
+        .get("previous_interaction_id")
+        .and_then(Value::as_str)
+    {
+        Some(id) => {
+            let _ = writeln!(out, "previous_interaction_id: {id}");
+        }
+        None => {
+            let _ = writeln!(out, "previous_interaction_id: (none)");
+        }
+    }
+    match payload.get("system_instruction").and_then(Value::as_str) {
+        Some(text) => {
+            let _ = writeln!(out, "system_instruction: {} chars", text.chars().count());
+        }
+        None => {
+            let _ = writeln!(out, "system_instruction: (none)");
+        }
+    }
+    if let Some(background) = payload
+        .get("generation_config")
+        .and_then(|c| c.get("response_format"))
+        .and_then(|r| r.get("background"))
+        .and_then(Value::as_str)
+    {
+        let _ = writeln!(out, "background: {background}");
+    }
+
+    let inputs = payload
+        .get("input")
+        .and_then(Value::as_array)
+        .cloned()
+        .unwrap_or_default();
+    let images: Vec<(String, usize)> = inputs
+        .iter()
+        .filter_map(|item| {
+            if item.get("type").and_then(Value::as_str) != Some("image") {
+                return None;
+            }
+            let mime = item
+                .get("mime_type")
+                .and_then(Value::as_str)
+                .unwrap_or("(none)")
+                .to_owned();
+            let chars = item
+                .get("data")
+                .and_then(Value::as_str)
+                .map_or(0, |d| d.len());
+            Some((mime, chars))
+        })
+        .collect();
+    let _ = writeln!(out, "images: {}", images.len());
+    for (i, (mime, chars)) in images.iter().enumerate() {
+        let _ = writeln!(out, "  #{i} mime_type={mime} base64_chars={chars}");
+    }
+    let _ = writeln!(out, "total_input_items: {}", inputs.len());
+    out
 }
 
 /// Copies original `base` pixels outside `mask` (`<= 127`) to eliminate `+-3 RGB` drift (EC-09).
@@ -230,10 +411,21 @@ pub fn preserve_mask_seam(generated: &mut RgbaImage, base: &RgbaImage, mask: &Gr
 pub struct NanoBananaClient {
     http: Client,
     api_key: String,
+    api_revision: String,
 }
 
 impl NanoBananaClient {
     pub fn new(api_key: impl Into<String>, timeout_secs: u64) -> Result<Self, PackError> {
+        Self::with_settings(&ApiSettings::from_env(), api_key, timeout_secs)
+    }
+
+    /// Builds a client whose `Api-Revision` header comes from `settings` (`--dry-run` uses the
+    /// same resolution path, so what the summary prints is what would be sent).
+    pub fn with_settings(
+        settings: &ApiSettings,
+        api_key: impl Into<String>,
+        timeout_secs: u64,
+    ) -> Result<Self, PackError> {
         if timeout_secs < MIN_TIMEOUT_SECS {
             return Err(PackError::TimeoutTooLow(timeout_secs));
         }
@@ -243,7 +435,13 @@ impl NanoBananaClient {
         Ok(Self {
             http,
             api_key: api_key.into(),
+            api_revision: settings.api_revision.clone(),
         })
+    }
+
+    /// Value sent in the `Api-Revision` header.
+    pub fn api_revision(&self) -> &str {
+        &self.api_revision
     }
 
     /// Sends an interaction request and writes decoded PNG outputs to `out_dir`.
@@ -271,7 +469,7 @@ impl NanoBananaClient {
                 .http
                 .post(INTERACTIONS_ENDPOINT)
                 .header("x-goog-api-key", &self.api_key)
-                .header("Api-Revision", API_REVISION)
+                .header("Api-Revision", &self.api_revision)
                 .json(payload)
                 .send();
             let (retry_after, err) = match sent {
@@ -358,6 +556,13 @@ pub fn save_interaction_response(
         })?;
         files.push(out_path);
     }
+    // Keep the interaction id next to the layers so a follow-up `--previous-interaction-id`
+    // never has to be recovered by hand.
+    let id_path = out_dir.join(INTERACTION_ID_FILE);
+    fs::write(&id_path, id.as_bytes()).map_err(|source| PackError::Io {
+        path: id_path,
+        source,
+    })?;
     Ok(SavedInteraction { id, files })
 }
 
@@ -404,9 +609,15 @@ mod tests {
     #[test]
     fn rt01_rejects_transparent_peel_background() {
         let png = solid_png(512, 512, 255);
-        let err =
-            build_layer_peel_payload(&png, "peel hair", None, ThinkingLevel::High, "transparent")
-                .expect_err("expected Err");
+        let err = build_layer_peel_payload(
+            &png,
+            "peel hair",
+            None,
+            ThinkingLevel::High,
+            "transparent",
+            None,
+        )
+        .expect_err("expected Err");
         assert!(matches!(err, PackError::InvalidPeelBackground(_)));
     }
 
@@ -497,5 +708,131 @@ mod tests {
         assert_eq!(saved.id, "abc");
         assert_eq!(saved.files.len(), 2);
         assert_eq!(fs::read(&saved.files[1]).expect("read"), vec![3, 4, 5]);
+    }
+
+    #[test]
+    fn interaction_id_is_written_next_to_the_layers() {
+        let dir = scratch("iid");
+        let saved = save_interaction_response(
+            r#"{"id":"interaction_0f9","outputs":[{"data":"AAEC"}]}"#,
+            &dir,
+        )
+        .expect("ok");
+        let id_path = dir.join(INTERACTION_ID_FILE);
+        assert_eq!(
+            fs::read_to_string(&id_path).expect("id file"),
+            "interaction_0f9"
+        );
+        assert!(
+            !saved.files.contains(&id_path),
+            "only PNG outputs are reported as files"
+        );
+    }
+
+    #[test]
+    fn env_override_reaches_the_payload_and_the_client_header() {
+        let png = solid_png(512, 512, 255);
+        let settings = ApiSettings::from_values("gemini-nano-banana-3-rc", "2026-06-01");
+        let payload = build_layer_peel_payload_with(
+            &settings,
+            &png,
+            "peel hair",
+            None,
+            ThinkingLevel::High,
+            "auto",
+            None,
+        )
+        .expect("payload");
+        assert_eq!(payload["model"], "gemini-nano-banana-3-rc");
+
+        let client = NanoBananaClient::with_settings(&settings, "dummy-key", MIN_TIMEOUT_SECS)
+            .expect("client");
+        assert_eq!(client.api_revision(), "2026-06-01");
+        assert_eq!(client.api_revision(), settings.api_revision);
+    }
+
+    #[test]
+    fn resolve_env_falls_back_to_the_default_on_missing_or_blank() {
+        let name = "IZUMI_NB_MODEL_TEST_ONLY";
+        std::env::remove_var(name);
+        assert_eq!(resolve_env(name, MODEL_ID), MODEL_ID);
+        std::env::set_var(name, "   ");
+        assert_eq!(resolve_env(name, MODEL_ID), MODEL_ID);
+        std::env::set_var(name, "  custom-model  ");
+        assert_eq!(resolve_env(name, MODEL_ID), "custom-model");
+        std::env::remove_var(name);
+    }
+
+    #[test]
+    fn system_instruction_is_attached_only_when_given() {
+        let png = solid_png(512, 512, 255);
+        let settings = ApiSettings::from_values(MODEL_ID, API_REVISION);
+        let without = build_layer_peel_payload_with(
+            &settings,
+            &png,
+            "peel hair",
+            Some("prev_1"),
+            ThinkingLevel::High,
+            "auto",
+            None,
+        )
+        .expect("payload");
+        assert!(without.get("system_instruction").is_none());
+        assert_eq!(without["previous_interaction_id"], "prev_1");
+
+        let with = build_layer_peel_payload_with(
+            &settings,
+            &png,
+            "peel hair",
+            Some("prev_1"),
+            ThinkingLevel::High,
+            "auto",
+            Some("  Keep the same character.  "),
+        )
+        .expect("payload");
+        assert_eq!(with["system_instruction"], "Keep the same character.");
+
+        let blank = build_layer_peel_payload_with(
+            &settings,
+            &png,
+            "peel hair",
+            None,
+            ThinkingLevel::High,
+            "auto",
+            Some("   "),
+        )
+        .expect("payload");
+        assert!(blank.get("system_instruction").is_none());
+    }
+
+    #[test]
+    fn dry_run_summary_never_leaks_base64_and_reports_the_plan() {
+        let png = solid_png(512, 512, 255);
+        let settings = ApiSettings::from_values("model-x", "rev-y");
+        let payload = build_hard_mask_payload_with(
+            &settings,
+            &png,
+            &mask_png(512, 512, true),
+            None,
+            "hand",
+            ThinkingLevel::High,
+        )
+        .expect("payload");
+        let summary = dry_run_summary(&payload, &settings);
+        assert!(summary.contains("model: model-x"));
+        assert!(summary.contains("api_revision: rev-y"));
+        assert!(summary.contains("thinking_level: high"));
+        assert!(summary.contains("images: 2"));
+        assert!(summary.contains("previous_interaction_id: (none)"));
+        assert!(summary.contains("system_instruction: (none)"));
+        assert!(
+            summary.lines().all(|line| line.len() < 200),
+            "no line may contain base64 payload data"
+        );
+        let encoded = BASE64.encode(&png);
+        assert!(
+            !summary.contains(&encoded[..64.min(encoded.len())]),
+            "summary must not print image data"
+        );
     }
 }

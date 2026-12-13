@@ -4,10 +4,10 @@ use image::ImageFormat;
 use izumi_peel_pack::alpha::{decode_straight_rgba_srgb, encode_png_rgba};
 use izumi_peel_pack::error::PackError;
 use izumi_peel_pack::nano_banana::{
-    build_hard_mask_payload, build_layer_peel_payload, preserve_mask_seam, NanoBananaClient,
-    ThinkingLevel, MIN_TIMEOUT_SECS,
+    build_hard_mask_payload_with, build_layer_peel_payload_with, dry_run_summary,
+    preserve_mask_seam, ApiSettings, NanoBananaClient, ThinkingLevel, MIN_TIMEOUT_SECS,
 };
-use izumi_peel_pack::pack::{pack_directory, LayerVocabulary};
+use izumi_peel_pack::pack::{pack_directory, LayerVocabulary, PackOptions};
 use std::fs;
 use std::path::PathBuf;
 
@@ -36,6 +36,17 @@ enum Command {
         previous_interaction_id: Option<String>,
         #[arg(long, default_value_t = MIN_TIMEOUT_SECS)]
         timeout_secs: u64,
+        /// Build and validate the payload, print a summary, and exit without touching the
+        /// network or reading `GEMINI_API_KEY`.
+        #[arg(long)]
+        dry_run: bool,
+        /// System instruction sent with the request (kept across `previous_interaction_id`
+        /// rounds). A value starting with `@` is read from that file.
+        #[arg(long)]
+        system_instruction: Option<String>,
+        /// Read the system instruction from a file (equivalent to `--system-instruction @PATH`).
+        #[arg(long)]
+        system_instruction_file: Option<PathBuf>,
     },
     /// Generate a Hand Swap Variant using Binary Hard Mask on an opaque 2048x2048 base_image.
     HardMask {
@@ -51,6 +62,10 @@ enum Command {
         out_dir: PathBuf,
         #[arg(long, default_value_t = MIN_TIMEOUT_SECS)]
         timeout_secs: u64,
+        /// Build and validate the payload, print a summary, and exit without touching the
+        /// network or reading `GEMINI_API_KEY`.
+        #[arg(long)]
+        dry_run: bool,
     },
     /// Strip alpha < 16, crop bounding boxes, and write parts/*.png + layout.json (psd2live-layout v1).
     Pack {
@@ -68,6 +83,12 @@ enum Command {
         /// (`{"name": {"rank": 10, "group": "head"}}`).
         #[arg(long)]
         layer_map: Option<PathBuf>,
+        /// Resize layers that do not match the canvas (Lanczos3) instead of failing (`EC-03`).
+        #[arg(long)]
+        resize_to_canvas: bool,
+        /// Fail closed when a regular layer breaks the `RT-02` alpha gate.
+        #[arg(long)]
+        strict_alpha: bool,
     },
 }
 
@@ -80,18 +101,36 @@ fn main() -> Result<()> {
             out_dir,
             previous_interaction_id,
             timeout_secs,
+            dry_run,
+            system_instruction,
+            system_instruction_file,
         } => {
+            let instruction =
+                resolve_system_instruction(system_instruction, system_instruction_file)?;
             let bytes = fs::read(&input).with_context(|| format!("read {}", input.display()))?;
-            let payload = build_layer_peel_payload(
+            let settings = ApiSettings::from_env();
+            let payload = build_layer_peel_payload_with(
+                &settings,
                 &bytes,
                 &prompt,
                 previous_interaction_id.as_deref(),
                 ThinkingLevel::High,
                 "auto",
+                instruction.as_deref(),
             )?;
-            let client = NanoBananaClient::new(read_api_key()?, timeout_secs)?;
+            if dry_run {
+                print!("{}", dry_run_summary(&payload, &settings));
+                return Ok(());
+            }
+            let client = NanoBananaClient::with_settings(&settings, read_api_key()?, timeout_secs)?;
             let saved = client.run_and_save(&payload, &out_dir)?;
             println!("interaction_id={}", saved.id);
+            println!(
+                "interaction_id_file={}",
+                out_dir
+                    .join(izumi_peel_pack::nano_banana::INTERACTION_ID_FILE)
+                    .display()
+            );
         }
         Command::HardMask {
             base,
@@ -100,6 +139,7 @@ fn main() -> Result<()> {
             prompt,
             out_dir,
             timeout_secs,
+            dry_run,
         } => {
             let base_bytes = fs::read(&base).with_context(|| format!("read {}", base.display()))?;
             let mask_bytes = fs::read(&mask).with_context(|| format!("read {}", mask.display()))?;
@@ -107,17 +147,29 @@ fn main() -> Result<()> {
                 .as_ref()
                 .map(|p| fs::read(p).with_context(|| format!("read {}", p.display())))
                 .transpose()?;
-            let payload = build_hard_mask_payload(
+            let settings = ApiSettings::from_env();
+            let payload = build_hard_mask_payload_with(
+                &settings,
                 &base_bytes,
                 &mask_bytes,
                 ref_bytes.as_deref(),
                 &prompt,
                 ThinkingLevel::High,
             )?;
-            let client = NanoBananaClient::new(read_api_key()?, timeout_secs)?;
+            if dry_run {
+                print!("{}", dry_run_summary(&payload, &settings));
+                return Ok(());
+            }
+            let client = NanoBananaClient::with_settings(&settings, read_api_key()?, timeout_secs)?;
             let saved = client.run_and_save(&payload, &out_dir)?;
             apply_seam_preservation(&saved.files, &base_bytes, &mask_bytes)?;
             println!("interaction_id={}", saved.id);
+            println!(
+                "interaction_id_file={}",
+                out_dir
+                    .join(izumi_peel_pack::nano_banana::INTERACTION_ID_FILE)
+                    .display()
+            );
         }
         Command::Pack {
             name,
@@ -126,18 +178,19 @@ fn main() -> Result<()> {
             canvas_width,
             canvas_height,
             layer_map,
+            resize_to_canvas,
+            strict_alpha,
         } => {
             let vocab = match layer_map {
                 Some(path) => LayerVocabulary::from_json_file(&path)?,
                 None => LayerVocabulary::default(),
             };
-            let unknown = pack_directory(
-                &name,
-                &input_dir,
-                &out_dir,
-                (canvas_width, canvas_height),
-                &vocab,
-            )?;
+            let options = PackOptions {
+                canvas: (canvas_width, canvas_height),
+                resize_to_canvas,
+                strict_alpha,
+            };
+            let unknown = pack_directory(&name, &input_dir, &out_dir, options, &vocab)?;
             for stem in &unknown {
                 eprintln!(
                     "warning: layer `{stem}` is not in the layer vocabulary; placed last, ungrouped \
@@ -148,6 +201,26 @@ fn main() -> Result<()> {
         }
     }
     Ok(())
+}
+
+/// Resolves `--system-instruction` / `--system-instruction-file`, treating `@path` as a file.
+fn resolve_system_instruction(
+    inline: Option<String>,
+    file: Option<PathBuf>,
+) -> Result<Option<String>> {
+    let from_file = |path: &PathBuf| -> Result<String> {
+        fs::read_to_string(path).with_context(|| format!("read {}", path.display()))
+    };
+    if let Some(path) = file {
+        return Ok(Some(from_file(&path)?));
+    }
+    match inline {
+        None => Ok(None),
+        Some(text) => match text.strip_prefix('@') {
+            Some(path) => Ok(Some(from_file(&PathBuf::from(path))?)),
+            None => Ok(Some(text)),
+        },
+    }
 }
 
 fn read_api_key() -> Result<String, PackError> {
