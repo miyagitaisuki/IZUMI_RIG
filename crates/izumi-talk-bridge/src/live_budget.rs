@@ -2,14 +2,14 @@ use izumi_avatar_core::error::AvatarError;
 
 /// Maximum `.p2lrt` models loaded concurrently in `IZUMI_TALK_RUST`.
 pub const MAX_ACTIVE_MODELS: usize = 1;
-/// Maximum live texture atlas dimension in pixels (`1024px`).
-pub const MAX_LIVE_ATLAS_PX: u32 = 1024;
+/// Maximum live texture atlas dimension in pixels (`2048px`).
+pub const MAX_LIVE_ATLAS_PX: u32 = 2048;
 /// Maximum working-set growth from cycle 2 to cycle 10 in `RT-08` (`< 50 MB`).
 pub const MAX_CYCLE_GROWTH_BYTES: u64 = 50 * 1024 * 1024;
-/// Maximum total system RAM allowed during `RT-08` (`15.2 GB` = `15,564 MB`).
-pub const MAX_SYSTEM_RAM_MB: u64 = 15_564;
+/// Maximum total system RAM allowed during `RT-08` (`28.0 GB` = `28,672 MB` on a 32 GB RAM host).
+pub const MAX_SYSTEM_RAM_MB: u64 = 28_672;
 
-/// Enforces single-active-model unload-before-load and `<= 1024px` atlas (`RT-08`).
+/// Enforces single-active-model unload-before-load and `<= 2048px` atlas (`RT-08`).
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
 pub struct LiveModelSlot {
     active_model_id: Option<String>,
@@ -26,7 +26,7 @@ impl LiveModelSlot {
         self.active_atlas_px = 0;
     }
 
-    /// Loads a model only after any previous model is unloaded and atlas `<= 1024px`.
+    /// Loads a model only after any previous model is unloaded and atlas `<= 2048px`.
     pub fn load(&mut self, model_id: &str, atlas_px: u32) -> Result<(), AvatarError> {
         if model_id.is_empty() {
             return Err(AvatarError::Backend(
@@ -94,7 +94,7 @@ impl WebGlContextGuard {
     }
 }
 
-/// Validates `RT-08` 10-cycle RAM measurements (`growth < 50 MB`, `total <= 15.2 GB`).
+/// Validates `RT-08` 10-cycle RAM measurements (`growth < 50 MB`, `total <= 28.0 GB`).
 pub fn verify_rt08_ram_budget(
     cycle_working_set_bytes: &[u64],
     total_system_ram_mb: u64,
@@ -130,11 +130,15 @@ mod tests {
 
     #[test]
     fn rt08_single_model_unload_before_load_and_ram_budget() {
+        assert_eq!(MAX_ACTIVE_MODELS, 1);
+        assert_eq!(MAX_CYCLE_GROWTH_BYTES, 50 * 1024 * 1024);
+
         let mut slot = LiveModelSlot::default();
-        assert!(slot.load("izumi", 2048).is_err());
-        slot.load("izumi", 1024).expect("load izumi");
-        assert!(slot.load("hana", 1024).is_err());
-        slot.switch("hana", 1024).expect("unload+load hana");
+        assert!(slot.load("izumi", 2049).is_err());
+        assert!(slot.load("izumi", 4096).is_err());
+        slot.load("izumi", 2048).expect("load izumi");
+        assert!(slot.load("hana", 2048).is_err());
+        slot.switch("hana", 2048).expect("unload+load hana");
         slot.switch("fumi", 1024).expect("unload+load fumi");
         assert_eq!(slot.active_model_id(), Some("fumi"));
 
@@ -150,13 +154,13 @@ mod tests {
             428_000_000,
             430_000_000,
         ];
-        verify_rt08_ram_budget(&cycles, 12_800).expect("within RT-08 budget");
-        assert!(verify_rt08_ram_budget(&cycles, 16_000).is_err());
-        assert!(verify_rt08_ram_budget(&cycles[..9], 12_800).is_err());
+        verify_rt08_ram_budget(&cycles, 28_672).expect("within RT-08 budget");
+        assert!(verify_rt08_ram_budget(&cycles, 28_673).is_err());
+        assert!(verify_rt08_ram_budget(&cycles[..9], 28_672).is_err());
 
         let mut mid_spike = cycles;
         mid_spike[5] = 420_000_000 + MAX_CYCLE_GROWTH_BYTES;
-        assert!(verify_rt08_ram_budget(&mid_spike, 12_800).is_err());
+        assert!(verify_rt08_ram_budget(&mid_spike, 28_672).is_err());
     }
 
     #[test]
@@ -164,7 +168,7 @@ mod tests {
         let mut guard = WebGlContextGuard::default();
         guard
             .slot_mut()
-            .load("izumi", 1024)
+            .load("izumi", 2048)
             .expect("load active model");
         assert!(!guard.is_render_paused());
 

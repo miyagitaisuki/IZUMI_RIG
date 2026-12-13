@@ -5,7 +5,8 @@ param(
     [int]$PauseBetweenCyclesSec = 2,
     [switch]$IncludeWebView2,
     [switch]$NonInteractive,
-    [string]$OutJson = ""
+    [string]$OutJson = "",
+    [int64]$MaxSystemRamMb = 28672
 )
 
 $ErrorActionPreference = "Stop"
@@ -16,7 +17,6 @@ if ($Cycles -lt 10) {
 
 $NormalizedName = $ProcessName -replace '\.exe$', ''
 $MaxCycleGrowthBytes = 50 * 1024 * 1024
-$MaxSystemRamMb = 15564
 
 function Get-DescendantWebView2Pids {
     param([int[]]$RootPids)

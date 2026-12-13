@@ -88,8 +88,10 @@ cargo run -- pack --name izumi_adult --input-dir ./raw_layers --out-dir ./izumi_
 
 ## `RT-08` Windows 11 10-Cycle RAM Budget Check
 
-Run on Windows 11 while cycling `Izumi -> Hana -> Fumi` in `IZUMI_TALK_RUST` (verifies working-set growth from cycle 2 to peak `cycles[3..10] < 50 MB` and total system RAM `<= 15.2 GB`):
+Run on Windows 11 while cycling `Izumi -> Hana -> Fumi` in `IZUMI_TALK_RUST` (verifies single active model `MAX_ACTIVE_MODELS = 1`, live atlas `<= 2048px`, working-set growth from cycle 2 to peak `cycles[3..10] < 50 MB`, and total system RAM `<= 28.0 GB` / `28,672 MB` on a 32 GB RAM workstation). Watch the 16 GB VRAM budget (RTX 5060 Ti 16 GB) when running heavy GPU workloads concurrently:
 
 ```powershell
 pwsh -File scripts/measure_rt08_ram.ps1 -ProcessName izumi-talk -IncludeWebView2
+# On 16 GB RAM hosts, override the ceiling explicitly:
+pwsh -File scripts/measure_rt08_ram.ps1 -ProcessName izumi-talk -IncludeWebView2 -MaxSystemRamMb 15564
 ```
