@@ -9,8 +9,8 @@ use std::path::Path;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Canvas {
-    pub width: f64,
-    pub height: f64,
+    pub width: u32,
+    pub height: u32,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -23,8 +23,8 @@ pub struct GroupEntry {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ImageRef {
     pub path: String,
-    pub width: f64,
-    pub height: f64,
+    pub width: u32,
+    pub height: u32,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -137,10 +137,8 @@ pub fn validate_manifest_and_assets(
                 source,
             })?;
             let img = image::load_from_memory_with_format(&bytes, ImageFormat::Png)?;
-            let (w, h) = (f64::from(img.width()), f64::from(img.height()));
-            if (w - layer.image.width).abs() > f64::EPSILON
-                || (h - layer.image.height).abs() > f64::EPSILON
-            {
+            let (w, h) = (img.width(), img.height());
+            if (w, h) != (layer.image.width, layer.image.height) {
                 return Err(PackError::ManifestValidation(format!(
                     "layers[{idx}] dimensions {w}x{h} != manifest {}x{}",
                     layer.image.width, layer.image.height
@@ -193,8 +191,8 @@ mod tests {
             group: group.map(str::to_owned),
             image: ImageRef {
                 path: path.to_owned(),
-                width: 100.0,
-                height: 100.0,
+                width: 100,
+                height: 100,
             },
             rect: Rect {
                 left: 0.0,
@@ -216,8 +214,8 @@ mod tests {
             version: 1,
             name: "izumi_adult".to_owned(),
             canvas: Canvas {
-                width: 2048.0,
-                height: 2048.0,
+                width: 2048,
+                height: 2048,
             },
             groups: vec![GroupEntry {
                 path: "head".to_owned(),
@@ -242,8 +240,8 @@ mod tests {
             version: 1,
             name: "izumi_adult".to_owned(),
             canvas: Canvas {
-                width: 2048.0,
-                height: 2048.0,
+                width: 2048,
+                height: 2048,
             },
             groups: vec![],
             layers: vec![
@@ -266,12 +264,42 @@ mod tests {
             version: 1,
             name: "izumi_adult".to_owned(),
             canvas: Canvas {
-                width: 2048.0,
-                height: 2048.0,
+                width: 2048,
+                height: 2048,
             },
             groups: vec![],
             layers: vec![sample_layer("FACE", None, "parts/tóc_mái.png")],
         };
         assert!(validate_manifest_and_assets(&manifest, Path::new("."), false).is_err());
+    }
+
+    #[test]
+    fn rt03_serializes_canvas_and_image_dims_as_integers() {
+        let manifest = LayoutManifest {
+            format: "psd2live-layout".to_owned(),
+            version: 1,
+            name: "izumi_adult".to_owned(),
+            canvas: Canvas {
+                width: 1280,
+                height: 1280,
+            },
+            groups: vec![GroupEntry {
+                path: "head".to_owned(),
+                visible: true,
+                opacity: 1.0,
+            }],
+            layers: vec![
+                sample_layer("BACK_HAIR", Some("head"), "parts/back_hair.png"),
+                sample_layer("FACE", Some("head"), "parts/face.png"),
+            ],
+        };
+        let raw = serde_json::to_string(&manifest).expect("serialize");
+        let val: Value = serde_json::from_str(&raw).expect("parse");
+        assert!(val["canvas"]["width"].is_u64(), "canvas.width: {raw}");
+        assert!(val["canvas"]["height"].is_u64(), "canvas.height: {raw}");
+        for layer in val["layers"].as_array().expect("layers") {
+            assert!(layer["image"]["width"].is_u64(), "image.width: {layer}");
+            assert!(layer["image"]["height"].is_u64(), "image.height: {layer}");
+        }
     }
 }

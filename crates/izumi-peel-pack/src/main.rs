@@ -81,10 +81,10 @@ enum Command {
         input_dir: PathBuf,
         #[arg(long)]
         out_dir: PathBuf,
-        #[arg(long, default_value_t = 2048.0)]
-        canvas_width: f64,
-        #[arg(long, default_value_t = 2048.0)]
-        canvas_height: f64,
+        #[arg(long, default_value_t = 2048)]
+        canvas_width: u32,
+        #[arg(long, default_value_t = 2048)]
+        canvas_height: u32,
         /// Optional JSON file extending the built-in layer vocabulary
         /// (`{"name": {"rank": 10, "group": "head"}}`).
         #[arg(long)]

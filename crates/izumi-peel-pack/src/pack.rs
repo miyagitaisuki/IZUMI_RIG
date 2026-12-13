@@ -35,10 +35,10 @@ pub fn is_small_layer_stem(stem: &str) -> bool {
 }
 
 /// Options for one packing run.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct PackOptions {
     /// Canvas size declared in `layout.json`; also the required layer image size (`EC-03`).
-    pub canvas: (f64, f64),
+    pub canvas: (u32, u32),
     /// Resize mismatching layers to the canvas with Lanczos3 instead of failing (`EC-03`).
     pub resize_to_canvas: bool,
     /// Fail closed when a regular layer breaks the `RT-02` alpha gate.
@@ -46,7 +46,7 @@ pub struct PackOptions {
 }
 
 impl PackOptions {
-    pub fn new(canvas: (f64, f64)) -> Self {
+    pub fn new(canvas: (u32, u32)) -> Self {
         Self {
             canvas,
             resize_to_canvas: false,
@@ -265,12 +265,10 @@ fn build_into(
         let path = path.to_path_buf();
         move |source| PackError::Io { path, source }
     };
-    let canvas_w = options.canvas.0 as u32;
-    let canvas_h = options.canvas.1 as u32;
+    let (canvas_w, canvas_h) = options.canvas;
     if canvas_w == 0 || canvas_h == 0 {
         return Err(PackError::ManifestValidation(format!(
-            "canvas must be at least 1x1, got {}x{}",
-            options.canvas.0, options.canvas.1
+            "canvas must be at least 1x1, got {canvas_w}x{canvas_h}"
         )));
     }
     let parts_dir = root.join("parts");
@@ -342,8 +340,8 @@ fn build_into(
             group,
             image: ImageRef {
                 path: rel_path,
-                width: f64::from(cropped.width()),
-                height: f64::from(cropped.height()),
+                width: cropped.width(),
+                height: cropped.height(),
             },
             rect,
             tags: Vec::new(),
@@ -363,8 +361,8 @@ fn build_into(
         version: 1,
         name: name.to_owned(),
         canvas: Canvas {
-            width: options.canvas.0,
-            height: options.canvas.1,
+            width: canvas_w,
+            height: canvas_h,
         },
         groups: vec![
             group_entry("head"),
@@ -438,7 +436,7 @@ mod tests {
             "t",
             &input,
             &out,
-            PackOptions::new((32.0, 32.0)),
+            PackOptions::new((32, 32)),
             &LayerVocabulary::default(),
         )
         .expect("pack");
@@ -469,7 +467,7 @@ mod tests {
             "t",
             &input,
             &out,
-            PackOptions::new((32.0, 32.0)),
+            PackOptions::new((32, 32)),
             &LayerVocabulary::default(),
         )
         .expect_err("duplicate");
@@ -486,7 +484,7 @@ mod tests {
             "t",
             &input,
             &out,
-            PackOptions::new((32.0, 32.0)),
+            PackOptions::new((32, 32)),
             &LayerVocabulary::default(),
         )
         .expect("first pack");
@@ -498,7 +496,7 @@ mod tests {
             "t",
             &bad,
             &out,
-            PackOptions::new((32.0, 32.0)),
+            PackOptions::new((32, 32)),
             &LayerVocabulary::default(),
         )
         .expect_err("empty layer");
@@ -514,9 +512,9 @@ mod tests {
         write_layer(&input, "face.png");
         write_layer(&input, "nose.png");
         let v = LayerVocabulary::default();
-        pack_directory("t", &input, &out, PackOptions::new((32.0, 32.0)), &v).expect("first");
+        pack_directory("t", &input, &out, PackOptions::new((32, 32)), &v).expect("first");
         fs::remove_file(input.join("nose.png")).expect("rm");
-        pack_directory("t", &input, &out, PackOptions::new((32.0, 32.0)), &v).expect("second");
+        pack_directory("t", &input, &out, PackOptions::new((32, 32)), &v).expect("second");
         assert!(!out.join("parts/nose.png").exists());
     }
 
@@ -550,7 +548,7 @@ mod tests {
             "t",
             &input,
             &out,
-            PackOptions::new((32.0, 32.0)),
+            PackOptions::new((32, 32)),
             &LayerVocabulary::default(),
         )
         .expect_err("EC-03 must reject the mismatched layer");
@@ -573,7 +571,7 @@ mod tests {
         let out = tmp("out_ec03_ok").join("pack");
         write_sprite(&input, "face.png", 32, 32);
         write_sprite(&input, "nose.png", 40, 40);
-        let mut options = PackOptions::new((32.0, 32.0));
+        let mut options = PackOptions::new((32, 32));
         options.resize_to_canvas = true;
         let unknown = pack_directory("t", &input, &out, options, &LayerVocabulary::default())
             .expect("resize then pack");
@@ -582,7 +580,8 @@ mod tests {
         let json: serde_json::Value =
             serde_json::from_str(&fs::read_to_string(out.join("layout.json")).expect("read"))
                 .expect("json");
-        assert_eq!(json["canvas"]["width"], 32.0);
+        assert_eq!(json["canvas"]["width"], 32);
+        assert!(json["canvas"]["width"].is_u64());
         for layer in json["layers"].as_array().expect("layers") {
             let rect = &layer["rect"];
             let left = rect["left"].as_f64().expect("left");
@@ -621,12 +620,12 @@ mod tests {
             "t",
             &input,
             &out,
-            PackOptions::new((32.0, 32.0)),
+            PackOptions::new((32, 32)),
             &LayerVocabulary::default(),
         );
         assert!(lenient.is_ok(), "default packing warns, it does not fail");
 
-        let mut strict = PackOptions::new((32.0, 32.0));
+        let mut strict = PackOptions::new((32, 32));
         strict.strict_alpha = true;
         let err = pack_directory("t", &input, &out, strict, &LayerVocabulary::default())
             .expect_err("strict alpha must fail on the big layer");
@@ -648,7 +647,7 @@ mod tests {
         let input = tmp("in_strict_small");
         let out = tmp("out_strict_small").join("pack");
         write_fringed_layer(&input, "eyewhite.png");
-        let mut strict = PackOptions::new((32.0, 32.0));
+        let mut strict = PackOptions::new((32, 32));
         strict.strict_alpha = true;
         pack_directory("t", &input, &out, strict, &LayerVocabulary::default())
             .expect("eyewhite is a small layer: near-white is expected");
