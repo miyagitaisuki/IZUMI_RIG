@@ -12,3 +12,8 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    # The `msrv (1.88)` CI job pins dtolnay/rust-toolchain@1.88.0 to keep a real MSRV gate
+    # (see `workspace.package.rust-version`). Bumping that action would silently drop the gate,
+    # so dependabot must stop proposing it.
+    ignore:
+      - dependency-name: "dtolnay/rust-toolchain"
