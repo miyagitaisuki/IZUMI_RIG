@@ -6,6 +6,7 @@
 
 use izumi_avatar_core::error::AvatarError;
 use izumi_avatar_core::lipsync::{LipSyncFrame, PcmLipSyncAnalyzer};
+use izumi_avatar_core::viseme::Viseme;
 use izumi_avatar_core::vowel::VowelProfile;
 
 fn err(msg: impl Into<String>) -> AvatarError {
@@ -202,6 +203,57 @@ fn frames(
     Ok(out)
 }
 
+/// Default half-window for [`smooth_viseme_labels`]: `1` = 3-frame window (33 ms at 30 fps).
+pub const DEFAULT_VISEME_SMOOTHING_RADIUS: usize = 1;
+
+/// Offline-only temporal smoothing of the `viseme` label (podcast render path).
+///
+/// `radius` is the half-window (`1` → 3 frames, `0` → no-op). This is a **label** filter: it
+/// never touches `mouth_open_y`, `mouth_form`, `rms` or the frame count, so the mouth still opens
+/// and closes on the same frame it was detected. Frames whose label is `Sil` are treated as hard
+/// boundaries: they are never relabelled, and no talking frame is ever relabelled to `Sil`, so
+/// pauses keep their exact in/out timing (`RT-06` barge-in behaviour is unaffected because this
+/// function is not used by the real-time analyzer at all).
+pub fn smooth_viseme_labels(frames: &mut [LipSyncFrame], radius: usize) {
+    if radius == 0 || frames.len() < 3 {
+        return;
+    }
+    let original: Vec<Viseme> = frames.iter().map(|f| f.viseme).collect();
+    for (i, frame) in frames.iter_mut().enumerate() {
+        if original[i] == Viseme::Sil {
+            continue;
+        }
+        let lo = i.saturating_sub(radius);
+        let hi = (i + radius).min(original.len() - 1);
+        // Majority vote over the talking frames in the window; `Sil` never votes and ties keep
+        // the frame's own label so a genuinely alternating stretch is not overwritten.
+        let mut winner = original[i];
+        let mut winner_votes = 0usize;
+        for label in Viseme::VOWELS {
+            let votes = original[lo..=hi].iter().filter(|v| **v == label).count();
+            if votes > winner_votes {
+                winner = label;
+                winner_votes = votes;
+            } else if votes == winner_votes && label == original[i] && votes > 0 {
+                winner = label;
+            }
+        }
+        frame.viseme = winner;
+    }
+}
+
+/// [`lipsync_frames_from_wav_with_profile`] followed by [`smooth_viseme_labels`] (offline only).
+pub fn lipsync_frames_from_wav_with_profile_smoothed(
+    audio: &WavAudio,
+    fps: u32,
+    profile: &'static VowelProfile,
+    smoothing_radius: usize,
+) -> Result<Vec<LipSyncFrame>, AvatarError> {
+    let mut out = lipsync_frames_from_wav_with_profile(audio, fps, profile)?;
+    smooth_viseme_labels(&mut out, smoothing_radius);
+    Ok(out)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -276,5 +328,78 @@ mod tests {
         assert_eq!(a.len(), 30);
         assert!(a[5].mouth_open_y < 0.01, "silent half is closed");
         assert!(a[25].mouth_open_y > 0.1, "loud half opens the mouth");
+    }
+
+    fn frame(viseme: Viseme, open: f32, rms: f32) -> LipSyncFrame {
+        LipSyncFrame {
+            mouth_open_y: open,
+            mouth_form: -0.2,
+            rms,
+            silence_exceeded_400ms: false,
+            viseme,
+            viseme_confidence: 0.6,
+        }
+    }
+
+    #[test]
+    fn smoothing_keeps_sil_boundaries_and_never_invents_silence() {
+        let labels = [
+            Viseme::Sil,
+            Viseme::Sil,
+            Viseme::A,
+            Viseme::E,
+            Viseme::A,
+            Viseme::I,
+            Viseme::U,
+            Viseme::Sil,
+            Viseme::O,
+            Viseme::U,
+            Viseme::O,
+            Viseme::Sil,
+        ];
+        let mut frames: Vec<LipSyncFrame> = labels.iter().map(|v| frame(*v, 0.3, 0.2)).collect();
+        smooth_viseme_labels(&mut frames, DEFAULT_VISEME_SMOOTHING_RADIUS);
+
+        for (i, label) in labels.iter().enumerate() {
+            if *label == Viseme::Sil {
+                assert_eq!(frames[i].viseme, Viseme::Sil, "frame {i} must stay silent");
+            } else {
+                assert_ne!(frames[i].viseme, Viseme::Sil, "frame {i} must stay talking");
+            }
+        }
+        // The isolated A inside A,E,A is voted to A; the isolated U inside O,U,O to O.
+        assert_eq!(frames[3].viseme, Viseme::A);
+        assert_eq!(frames[9].viseme, Viseme::O);
+        let flips_before = labels.windows(2).filter(|w| w[0] != w[1]).count();
+        let flips_after = frames
+            .windows(2)
+            .filter(|w| w[0].viseme != w[1].viseme)
+            .count();
+        assert!(
+            flips_after < flips_before,
+            "{flips_after} !< {flips_before}"
+        );
+    }
+
+    #[test]
+    fn smoothing_leaves_mouth_and_energy_untouched_and_radius_zero_is_a_noop() {
+        let labels = [Viseme::A, Viseme::E, Viseme::I, Viseme::O];
+        let mut frames: Vec<LipSyncFrame> = labels
+            .iter()
+            .enumerate()
+            .map(|(i, v)| frame(*v, 0.1 * i as f32, 0.05 * i as f32))
+            .collect();
+        let before = frames.clone();
+
+        smooth_viseme_labels(&mut frames, 0);
+        assert_eq!(frames, before, "radius 0 must not touch a single frame");
+
+        smooth_viseme_labels(&mut frames, DEFAULT_VISEME_SMOOTHING_RADIUS);
+        for (old, new) in before.iter().zip(frames.iter()) {
+            assert_eq!(old.mouth_open_y, new.mouth_open_y);
+            assert_eq!(old.mouth_form, new.mouth_form);
+            assert_eq!(old.rms, new.rms);
+            assert_eq!(old.viseme_confidence, new.viseme_confidence);
+        }
     }
 }
