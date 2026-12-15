@@ -21,48 +21,79 @@ pub enum MixerLayer {
     MicroAccents = 3,
 }
 
-/// Core clip names expected in `.p2lrt` v2 bundles.
+/// Core non-locomotion clip names expected in `.p2lrt` v2 bundles (15 clips across 4 layers).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum CoreClip {
     IdleBreath,
+    EyeBlink,
+    LookAt,
     BodyBounce,
     BodySigh,
     BodyTurnBoardL,
+    BodyLeanForward,
+    HandOpen,
+    HandPoint,
+    HandCount,
+    HandChin,
     HeadNod,
     HeadTiltCurious,
     HeadTiltListen,
+    HeadShake,
 }
 
 impl CoreClip {
-    pub const ALL: [Self; 7] = [
+    pub const ALL: [Self; 15] = [
         Self::IdleBreath,
+        Self::EyeBlink,
+        Self::LookAt,
         Self::BodyBounce,
         Self::BodySigh,
         Self::BodyTurnBoardL,
+        Self::BodyLeanForward,
+        Self::HandOpen,
+        Self::HandPoint,
+        Self::HandCount,
+        Self::HandChin,
         Self::HeadNod,
         Self::HeadTiltCurious,
         Self::HeadTiltListen,
+        Self::HeadShake,
     ];
 
     pub fn clip_name(self) -> &'static str {
         match self {
             Self::IdleBreath => "idle_breath",
+            Self::EyeBlink => "EyeBlink",
+            Self::LookAt => "look_at",
             Self::BodyBounce => "body_bounce",
             Self::BodySigh => "body_sigh",
             Self::BodyTurnBoardL => "body_turn_board_L",
+            Self::BodyLeanForward => "body_lean_forward",
+            Self::HandOpen => "hand_open",
+            Self::HandPoint => "hand_point",
+            Self::HandCount => "hand_count",
+            Self::HandChin => "hand_chin",
             Self::HeadNod => "head_nod",
             Self::HeadTiltCurious => "head_tilt_curious",
             Self::HeadTiltListen => "head_tilt_listen",
+            Self::HeadShake => "head_shake",
         }
     }
 
     pub fn default_layer(self) -> MixerLayer {
         match self {
-            Self::IdleBreath => MixerLayer::BaseIdle,
-            Self::BodyBounce | Self::BodySigh | Self::BodyTurnBoardL => MixerLayer::BodyDynamics,
-            Self::HeadNod | Self::HeadTiltCurious | Self::HeadTiltListen => {
-                MixerLayer::MicroAccents
+            Self::IdleBreath | Self::EyeBlink | Self::LookAt => MixerLayer::BaseIdle,
+            Self::BodyBounce
+            | Self::BodySigh
+            | Self::BodyTurnBoardL
+            | Self::BodyLeanForward => MixerLayer::BodyDynamics,
+            Self::HandOpen | Self::HandPoint | Self::HandCount | Self::HandChin => {
+                MixerLayer::TeachingHands
             }
+            Self::HeadNod
+            | Self::HeadTiltCurious
+            | Self::HeadTiltListen
+            | Self::HeadShake => MixerLayer::MicroAccents,
         }
     }
 }

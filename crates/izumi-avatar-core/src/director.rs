@@ -328,6 +328,9 @@ fn parse_clip_gesture_tag(tag: &str) -> Option<CoreClip> {
         "g:sigh" => Some(CoreClip::BodySigh),
         "g:bounce" => Some(CoreClip::BodyBounce),
         "g:nod" => Some(CoreClip::HeadNod),
+        "g:lean" => Some(CoreClip::BodyLeanForward),
+        "g:shake" => Some(CoreClip::HeadShake),
+        "g:turn" => Some(CoreClip::BodyTurnBoardL),
         _ => None,
     }
 }

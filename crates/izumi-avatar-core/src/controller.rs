@@ -352,4 +352,26 @@ mod tests {
         ctrl.step(f32::NAN).expect("ignore NaN dt");
         assert!(ctrl.backend().elapsed_secs.is_finite());
     }
+
+    #[test]
+    fn rt04_all_15_clips_four_layers_no_locomotion() {
+        use crate::mixer::MixerLayer;
+        use std::collections::BTreeSet;
+
+        assert!(CoreClip::ALL.len() >= 12);
+        let mut layers = BTreeSet::new();
+        let mut ctrl = AvatarController::new(MockRigBackend::default()).expect("init");
+        for clip in CoreClip::ALL {
+            let name = clip.clip_name().to_ascii_lowercase();
+            assert!(!name.contains("walk") && !name.contains("run") && !name.contains("locomotion"));
+            layers.insert(clip.default_layer() as u8);
+            assert_eq!(ctrl.play_core_clip(clip, 5).expect("play"), ActionOutcome::Applied);
+        }
+        assert_eq!(layers, BTreeSet::from([
+            MixerLayer::BaseIdle as u8,
+            MixerLayer::BodyDynamics as u8,
+            MixerLayer::TeachingHands as u8,
+            MixerLayer::MicroAccents as u8,
+        ]));
+    }
 }
