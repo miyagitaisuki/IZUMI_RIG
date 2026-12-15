@@ -43,18 +43,10 @@ pub struct MockRigBackend {
 
 impl Default for MockRigBackend {
     fn default() -> Self {
-        let clips = [
-            "idle_breath",
-            "body_bounce",
-            "body_sigh",
-            "body_turn_board_L",
-            "head_nod",
-            "head_tilt_curious",
-            "head_tilt_listen",
-        ]
-        .into_iter()
-        .map(str::to_owned)
-        .collect();
+        let clips = crate::mixer::CoreClip::ALL
+            .iter()
+            .map(|c| c.clip_name().to_owned())
+            .collect();
 
         let mut pose_opacities = BTreeMap::new();
         let mut available_poses = BTreeSet::new();
