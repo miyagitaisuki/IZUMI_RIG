@@ -154,8 +154,7 @@ pub fn apply_image_size(payload: &mut Value, image_size: Option<ImageSize>) {
         return;
     };
     if let Some(rf) = payload
-        .get_mut("generation_config")
-        .and_then(|c| c.get_mut("response_format"))
+        .get_mut("response_format")
         .and_then(Value::as_object_mut)
     {
         rf.insert("image_size".to_owned(), json!(size.as_str()));
@@ -230,12 +229,12 @@ pub fn build_layer_peel_payload_with(
             { "type": "image", "data": encoded, "mime_type": "image/png" }
         ],
         "generation_config": {
-            "thinking_level": thinking_level.as_str(),
-            "response_modalities": ["IMAGE"],
-            "response_format": {
-                "mime_type": "image/png",
-                "background": background
-            }
+            "thinking_level": thinking_level.as_str()
+        },
+        "response_format": {
+            "type": "image",
+            "mime_type": "image/png",
+            "background": background
         }
     });
 
@@ -340,10 +339,13 @@ pub fn build_hard_mask_payload_with(
     let payload = json!({
         "model": settings.model,
         "input": inputs,
+        "response_modalities": ["text", "image"],
         "generation_config": {
-            "thinking_level": thinking_level.as_str(),
-            "response_modalities": ["IMAGE"],
-            "response_format": { "mime_type": "image/png" }
+            "thinking_level": thinking_level.as_str()
+        },
+        "response_format": {
+            "type": "image",
+            "mime_type": "image/png"
         }
     });
     validate_payload_json(&payload)?;
@@ -378,8 +380,7 @@ pub fn dry_run_summary(payload: &Value, settings: &ApiSettings) -> String {
         let _ = writeln!(out, "thinking_level: {level}");
     }
     if let Some(size) = payload
-        .get("generation_config")
-        .and_then(|c| c.get("response_format"))
+        .get("response_format")
         .and_then(|rf| rf.get("image_size"))
         .and_then(Value::as_str)
     {
@@ -405,8 +406,7 @@ pub fn dry_run_summary(payload: &Value, settings: &ApiSettings) -> String {
         }
     }
     if let Some(background) = payload
-        .get("generation_config")
-        .and_then(|c| c.get("response_format"))
+        .get("response_format")
         .and_then(|r| r.get("background"))
         .and_then(Value::as_str)
     {
@@ -566,23 +566,37 @@ pub struct SavedInteraction {
     pub files: Vec<PathBuf>,
 }
 
-/// Parses an interactions response body and writes its image outputs to `out_dir`.
-pub fn save_interaction_response(
-    body_text: &str,
-    out_dir: &Path,
-) -> Result<SavedInteraction, PackError> {
-    let parsed: Value = serde_json::from_str(body_text)?;
-    let id = parsed
-        .get("id")
-        .and_then(Value::as_str)
-        .filter(|s| !s.is_empty())
-        .ok_or(PackError::ApiMissingInteractionId)?
-        .to_owned();
-
+fn extract_response_images(parsed: &Value) -> Result<Vec<Vec<u8>>, PackError> {
     let mut decoded: Vec<Vec<u8>> = Vec::new();
-    if let Some(outputs) = parsed.get("outputs").and_then(Value::as_array) {
-        for (index, item) in outputs.iter().enumerate() {
-            if let Some(b64) = item.get("data").and_then(Value::as_str) {
+    if let Some(steps) = parsed.get("steps").and_then(Value::as_array) {
+        for step in steps {
+            if step.get("type").and_then(Value::as_str) != Some("model_output") {
+                continue;
+            }
+            let Some(content) = step.get("content").and_then(Value::as_array) else {
+                continue;
+            };
+            for item in content {
+                if item.get("type").and_then(Value::as_str) != Some("image") {
+                    continue;
+                }
+                let index = decoded.len();
+                if let Some(mime) = item.get("mime_type").and_then(Value::as_str) {
+                    if mime != "image/png" {
+                        return Err(PackError::ApiBadImageData {
+                            index,
+                            reason: format!("unexpected image mime_type: {mime}"),
+                        });
+                    }
+                }
+                let b64 = item
+                    .get("data")
+                    .and_then(Value::as_str)
+                    .filter(|s| !s.is_empty())
+                    .ok_or_else(|| PackError::ApiBadImageData {
+                        index,
+                        reason: "missing or empty base64 image data".to_owned(),
+                    })?;
                 let bytes = BASE64.decode(b64).map_err(|e| PackError::ApiBadImageData {
                     index,
                     reason: e.to_string(),
@@ -591,6 +605,54 @@ pub fn save_interaction_response(
             }
         }
     }
+    if decoded.is_empty() {
+        if let Some(outputs) = parsed.get("outputs").and_then(Value::as_array) {
+            for item in outputs {
+                if item
+                    .get("type")
+                    .and_then(Value::as_str)
+                    .is_some_and(|t| t != "image")
+                {
+                    continue;
+                }
+                if let Some(b64) = item.get("data").and_then(Value::as_str) {
+                    let index = decoded.len();
+                    if b64.is_empty() {
+                        return Err(PackError::ApiBadImageData {
+                            index,
+                            reason: "empty base64 image data".to_owned(),
+                        });
+                    }
+                    let bytes = BASE64.decode(b64).map_err(|e| PackError::ApiBadImageData {
+                        index,
+                        reason: e.to_string(),
+                    })?;
+                    decoded.push(bytes);
+                }
+            }
+        }
+    }
+    Ok(decoded)
+}
+
+/// Parses an interactions response body and writes its image outputs to `out_dir`.
+pub fn save_interaction_response(
+    body_text: &str,
+    out_dir: &Path,
+) -> Result<SavedInteraction, PackError> {
+    let parsed: Value = serde_json::from_str(body_text)?;
+    let id = ["id", "response_id"]
+        .into_iter()
+        .find_map(|key| {
+            parsed
+                .get(key)
+                .and_then(Value::as_str)
+                .filter(|s| !s.is_empty())
+        })
+        .ok_or(PackError::ApiMissingInteractionId)?
+        .to_owned();
+
+    let decoded = extract_response_images(&parsed)?;
     if decoded.is_empty() {
         return Err(PackError::ApiNoOutput);
     }
@@ -693,6 +755,15 @@ mod tests {
             build_hard_mask_payload(&opaque_base, &mask, None, "hand", ThinkingLevel::High)
                 .expect("valid hard mask payload");
         assert_eq!(payload["model"], MODEL_ID);
+        assert_eq!(payload["response_modalities"], json!(["text", "image"]));
+        assert_eq!(payload["response_format"]["type"], "image");
+        assert_eq!(payload["response_format"]["mime_type"], "image/png");
+        assert!(payload["generation_config"]
+            .get("response_format")
+            .is_none());
+        assert!(payload["generation_config"]
+            .get("response_modalities")
+            .is_none());
     }
 
     #[test]
@@ -909,11 +980,100 @@ mod tests {
         .expect("payload");
         apply_image_size(&mut payload, Some(ImageSize::K2));
         validate_payload_json(&payload).expect("valid payload");
-        assert_eq!(
-            payload["generation_config"]["response_format"]["image_size"],
-            "2K"
-        );
+        assert_eq!(payload["response_format"]["type"], "image");
+        assert_eq!(payload["response_format"]["image_size"], "2K");
+        assert!(payload["generation_config"]
+            .get("response_format")
+            .is_none());
+        assert!(payload["generation_config"]
+            .get("response_modalities")
+            .is_none());
         let summary = dry_run_summary(&payload, &settings);
         assert!(summary.contains("image_size: 2K"), "summary: {summary}");
+        assert!(summary.contains("background: auto"), "summary: {summary}");
+    }
+
+    #[test]
+    fn steps_response_extracts_model_output_images_and_skips_thoughts() {
+        let dir = scratch("steps_ok");
+        let body = r#"{
+            "id": "int_2026_05_20",
+            "steps": [
+                {
+                    "type": "thought",
+                    "summary": [
+                        { "type": "text", "text": "planning layers" },
+                        { "type": "image", "mime_type": "image/png", "data": "////" }
+                    ]
+                },
+                {
+                    "type": "model_output",
+                    "content": [
+                        { "type": "text", "text": "here are your layers" },
+                        { "type": "image", "mime_type": "image/png", "data": "AAEC" },
+                        { "type": "image", "mime_type": "image/png", "data": "AwQF" }
+                    ]
+                }
+            ]
+        }"#;
+        let saved = save_interaction_response(body, &dir).expect("steps ok");
+        assert_eq!(saved.id, "int_2026_05_20");
+        assert_eq!(saved.files.len(), 2);
+        assert_eq!(fs::read(&saved.files[0]).expect("read 0"), vec![0, 1, 2]);
+        assert_eq!(fs::read(&saved.files[1]).expect("read 1"), vec![3, 4, 5]);
+    }
+
+    #[test]
+    fn steps_response_without_model_output_image_or_bad_base64_fails_closed() {
+        let dir = scratch("steps_err");
+        let only_thought = r#"{
+            "id": "int_thought_only",
+            "steps": [
+                { "type": "thought", "summary": [{ "type": "image", "data": "AAEC" }] },
+                { "type": "model_output", "content": [{ "type": "text", "text": "done" }] }
+            ]
+        }"#;
+        let err = save_interaction_response(only_thought, &dir).expect_err("no output");
+        assert!(matches!(err, PackError::ApiNoOutput));
+
+        let bad_b64 = r#"{
+            "id": "int_bad_b64",
+            "steps": [
+                { "type": "model_output", "content": [{ "type": "image", "data": "***" }] }
+            ]
+        }"#;
+        let err = save_interaction_response(bad_b64, &dir).expect_err("bad b64");
+        assert!(matches!(err, PackError::ApiBadImageData { index: 0, .. }));
+        assert!(!dir.exists());
+
+        let empty_b64 = r#"{
+            "id": "int_empty_b64",
+            "steps": [
+                { "type": "model_output", "content": [{ "type": "image", "data": "" }] }
+            ]
+        }"#;
+        let err = save_interaction_response(empty_b64, &dir).expect_err("empty b64");
+        assert!(matches!(err, PackError::ApiBadImageData { index: 0, .. }));
+
+        let wrong_mime = r#"{
+            "id": "int_wrong_mime",
+            "steps": [
+                { "type": "model_output", "content": [{ "type": "image", "mime_type": "image/jpeg", "data": "AAEC" }] }
+            ]
+        }"#;
+        let err = save_interaction_response(wrong_mime, &dir).expect_err("wrong mime");
+        assert!(matches!(err, PackError::ApiBadImageData { index: 0, .. }));
+
+        let fallback_dir = scratch("steps_empty_fallback");
+        let empty_steps_with_outputs = r#"{
+            "id": "",
+            "response_id": "resp_fallback_1",
+            "steps": [],
+            "outputs": [{ "type": "image", "data": "AAEC" }]
+        }"#;
+        let saved = save_interaction_response(empty_steps_with_outputs, &fallback_dir)
+            .expect("fallback ok");
+        assert_eq!(saved.id, "resp_fallback_1");
+        assert_eq!(saved.files.len(), 1);
     }
 }
