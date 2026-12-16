@@ -242,7 +242,114 @@ pub fn smooth_viseme_labels(frames: &mut [LipSyncFrame], radius: usize) {
     }
 }
 
-/// [`lipsync_frames_from_wav_with_profile`] followed by [`smooth_viseme_labels`] (offline only).
+/// Max interior silence gap (seconds) swallowed between two voiced frames (`Chặng 1`
+/// coarticulation pre-filter): a `Sil` run strictly shorter than this, flanked on both
+/// sides by vowels, is a jaw-shudder artifact, not a real pause.
+pub const COARTICULATION_MAX_SIL_GAP_SECS: f32 = 0.055;
+/// Max vowel run (seconds) merged into the adjacent dominant vowel: a shorter run is a
+/// glide transient (`しゅ/しょ`-style fricative wobble), not a second mora.
+pub const COARTICULATION_MAX_GLIDE_SECS: f32 = 0.095;
+
+/// Offline-only coarticulation pre-filter for the viseme label sequence (podcast render
+/// path; call before [`smooth_viseme_labels`]).
+///
+/// This is a **label** filter: it never touches `mouth_open_y`, `mouth_form`, `rms`,
+/// `viseme_confidence` or the frame count, and it never creates `Sil`. Interior `Sil`
+/// gaps below [`COARTICULATION_MAX_SIL_GAP_SECS`] are relabelled to the longer flanking
+/// vowel (tie → left); vowel runs below [`COARTICULATION_MAX_GLIDE_SECS`] are merged
+/// into the longer voiced neighbour (tie → left). Edge runs and vowel blips isolated
+/// between silences are left untouched. A non-positive `fps` is a no-op (fail-closed).
+pub fn filter_coarticulation(frames: &mut [LipSyncFrame], fps: u32) {
+    if fps == 0 || frames.is_empty() {
+        return;
+    }
+    // Iterate to a fixpoint: absorbing one transient can expose another (an onset
+    // blip leaning on a glide that itself merges). Every effective pass strictly
+    // reduces the run count, so this always terminates.
+    loop {
+        let sil = swallow_short_silence(frames, fps);
+        let glide = merge_short_glides(frames, fps);
+        if !(sil || glide) {
+            break;
+        }
+    }
+}
+
+/// Consecutive `(label, start, len)` runs of a label sequence.
+fn label_runs(labels: &[Viseme]) -> Vec<(Viseme, usize, usize)> {
+    let mut runs: Vec<(Viseme, usize, usize)> = Vec::new();
+    for (i, &v) in labels.iter().enumerate() {
+        if let Some(last) = runs.last_mut() {
+            if last.0 == v {
+                last.2 += 1;
+                continue;
+            }
+        }
+        runs.push((v, i, 1));
+    }
+    runs
+}
+
+fn swallow_short_silence(frames: &mut [LipSyncFrame], fps: u32) -> bool {
+    let labels: Vec<Viseme> = frames.iter().map(|f| f.viseme).collect();
+    let runs = label_runs(&labels);
+    let mut changed = false;
+    for k in 1..runs.len().saturating_sub(1) {
+        let (left, _, llen) = runs[k - 1];
+        let (mid, start, mlen) = runs[k];
+        let (right, _, rlen) = runs[k + 1];
+        if mid != Viseme::Sil || left == Viseme::Sil || right == Viseme::Sil {
+            continue;
+        }
+        if mlen as f32 / fps as f32 >= COARTICULATION_MAX_SIL_GAP_SECS {
+            continue;
+        }
+        let winner = if rlen > llen { right } else { left };
+        for f in &mut frames[start..start + mlen] {
+            f.viseme = winner;
+        }
+        changed = true;
+    }
+    changed
+}
+
+fn merge_short_glides(frames: &mut [LipSyncFrame], fps: u32) -> bool {
+    let labels: Vec<Viseme> = frames.iter().map(|f| f.viseme).collect();
+    let runs = label_runs(&labels);
+    let mut changed = false;
+    for (k, &(v, start, len)) in runs.iter().enumerate() {
+        if v == Viseme::Sil {
+            continue;
+        }
+        if len as f32 / fps as f32 >= COARTICULATION_MAX_GLIDE_SECS {
+            continue;
+        }
+        let left = if k > 0 { Some(runs[k - 1]) } else { None };
+        let right = runs.get(k + 1).copied();
+        // Voiced neighbours only; strictly longer wins so ties keep the left one.
+        let mut best: Option<(Viseme, usize)> = None;
+        for (nv, _, nlen) in left.into_iter().chain(right) {
+            if nv == Viseme::Sil {
+                continue;
+            }
+            match best {
+                None => best = Some((nv, nlen)),
+                Some((_, blen)) if nlen > blen => best = Some((nv, nlen)),
+                _ => {}
+            }
+        }
+        if let Some((winner, _)) = best {
+            for f in &mut frames[start..start + len] {
+                f.viseme = winner;
+            }
+            changed = true;
+        }
+    }
+    changed
+}
+
+/// [`lipsync_frames_from_wav_with_profile`] with coarticulation pre-filtering followed
+/// by [`smooth_viseme_labels`] (offline only).
 pub fn lipsync_frames_from_wav_with_profile_smoothed(
     audio: &WavAudio,
     fps: u32,
@@ -250,6 +357,7 @@ pub fn lipsync_frames_from_wav_with_profile_smoothed(
     smoothing_radius: usize,
 ) -> Result<Vec<LipSyncFrame>, AvatarError> {
     let mut out = lipsync_frames_from_wav_with_profile(audio, fps, profile)?;
+    filter_coarticulation(&mut out, fps);
     smooth_viseme_labels(&mut out, smoothing_radius);
     Ok(out)
 }
@@ -401,5 +509,149 @@ mod tests {
             assert_eq!(old.rms, new.rms);
             assert_eq!(old.viseme_confidence, new.viseme_confidence);
         }
+    }
+
+    fn labels_of(frames: &[LipSyncFrame]) -> Vec<Viseme> {
+        frames.iter().map(|f| f.viseme).collect()
+    }
+
+    #[test]
+    fn coarticulation_swallows_sub_55ms_sil_gap_to_longer_flank() {
+        // At 30 fps: 1 frame = 33 ms < 55 ms → swallowed; 3 frames = 100 ms stays.
+        // Tie (A×2 vs E×2) goes left, then the short E×2 edge merges into A×3 at
+        // fixpoint: the whole stretch settles on A.
+        let mut frames: Vec<LipSyncFrame> =
+            [Viseme::A, Viseme::A, Viseme::Sil, Viseme::E, Viseme::E]
+                .iter()
+                .map(|v| frame(*v, 0.4, 0.2))
+                .collect();
+        filter_coarticulation(&mut frames, 30);
+        assert_eq!(labels_of(&frames), vec![Viseme::A; 5]);
+
+        let mut long: Vec<LipSyncFrame> =
+            [Viseme::A, Viseme::Sil, Viseme::Sil, Viseme::Sil, Viseme::E]
+                .iter()
+                .map(|v| frame(*v, 0.4, 0.2))
+                .collect();
+        filter_coarticulation(&mut long, 30);
+        assert_eq!(
+            labels_of(&long),
+            vec![Viseme::A, Viseme::Sil, Viseme::Sil, Viseme::Sil, Viseme::E]
+        );
+    }
+
+    #[test]
+    fn coarticulation_merges_sub_95ms_glide_and_spares_edges_and_blips() {
+        // I × 1 frame (33 ms) between A × 3 and E × 3: tie → left.
+        let mut frames: Vec<LipSyncFrame> = [
+            Viseme::A,
+            Viseme::A,
+            Viseme::A,
+            Viseme::I,
+            Viseme::E,
+            Viseme::E,
+            Viseme::E,
+        ]
+        .iter()
+        .map(|v| frame(*v, 0.4, 0.2))
+        .collect();
+        filter_coarticulation(&mut frames, 30);
+        assert_eq!(
+            labels_of(&frames),
+            vec![
+                Viseme::A,
+                Viseme::A,
+                Viseme::A,
+                Viseme::A,
+                Viseme::E,
+                Viseme::E,
+                Viseme::E
+            ]
+        );
+
+        // Longer run wins: I × 2 (66 ms) between A × 1 and E × 5 → E.
+        let mut frames: Vec<LipSyncFrame> = [
+            Viseme::A,
+            Viseme::I,
+            Viseme::I,
+            Viseme::E,
+            Viseme::E,
+            Viseme::E,
+            Viseme::E,
+            Viseme::E,
+        ]
+        .iter()
+        .map(|v| frame(*v, 0.4, 0.2))
+        .collect();
+        filter_coarticulation(&mut frames, 30);
+        assert!(labels_of(&frames)
+            .iter()
+            .all(|v| *v == Viseme::A || *v == Viseme::E));
+        assert_eq!(labels_of(&frames)[1], Viseme::E);
+
+        // Isolated blip between silences has no voiced neighbour: untouched.
+        let mut blip: Vec<LipSyncFrame> = [Viseme::Sil, Viseme::I, Viseme::Sil]
+            .iter()
+            .map(|v| frame(*v, 0.4, 0.2))
+            .collect();
+        filter_coarticulation(&mut blip, 30);
+        assert_eq!(labels_of(&blip), vec![Viseme::Sil, Viseme::I, Viseme::Sil]);
+
+        // Edge runs are never Sil-swallowed into nothing: leading/trailing Sil stays.
+        let mut edge: Vec<LipSyncFrame> = [Viseme::Sil, Viseme::A, Viseme::A]
+            .iter()
+            .map(|v| frame(*v, 0.4, 0.2))
+            .collect();
+        filter_coarticulation(&mut edge, 30);
+        assert_eq!(labels_of(&edge)[0], Viseme::Sil);
+    }
+
+    #[test]
+    fn coarticulation_is_label_only_and_fail_closed() {
+        let labels = [
+            Viseme::A,
+            Viseme::Sil,
+            Viseme::E,
+            Viseme::E,
+            Viseme::I,
+            Viseme::Sil,
+            Viseme::Sil,
+            Viseme::Sil,
+            Viseme::O,
+        ];
+        let mut frames: Vec<LipSyncFrame> = labels
+            .iter()
+            .enumerate()
+            .map(|(i, v)| frame(*v, 0.1 * i as f32, 0.05 * i as f32))
+            .collect();
+        let before = frames.clone();
+        filter_coarticulation(&mut frames, 30);
+        assert_eq!(frames.len(), before.len(), "frame count must not change");
+        for (old, new) in before.iter().zip(frames.iter()) {
+            assert_eq!(old.mouth_open_y, new.mouth_open_y);
+            assert_eq!(old.mouth_form, new.mouth_form);
+            assert_eq!(old.rms, new.rms);
+            assert_eq!(old.viseme_confidence, new.viseme_confidence);
+        }
+        // The 1-frame interior Sil (33 ms) is gone, the 3-frame pause (100 ms) stays,
+        // and no new Sil was invented.
+        assert!(!labels_of(&frames)
+            .windows(3)
+            .any(|w| w == [Viseme::A, Viseme::Sil, Viseme::E]));
+        assert_eq!(
+            labels_of(&frames)
+                .iter()
+                .filter(|v| **v == Viseme::Sil)
+                .count(),
+            3
+        );
+
+        // Fail-closed: fps 0 and empty input never panic and touch nothing.
+        let mut empty: Vec<LipSyncFrame> = Vec::new();
+        filter_coarticulation(&mut empty, 30);
+        assert!(empty.is_empty());
+        let mut untouched: Vec<LipSyncFrame> = labels.iter().map(|v| frame(*v, 0.4, 0.2)).collect();
+        filter_coarticulation(&mut untouched, 0);
+        assert_eq!(labels_of(&untouched), labels);
     }
 }
