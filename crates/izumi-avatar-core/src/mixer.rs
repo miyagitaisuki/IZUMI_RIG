@@ -83,17 +83,15 @@ impl CoreClip {
     pub fn default_layer(self) -> MixerLayer {
         match self {
             Self::IdleBreath | Self::EyeBlink | Self::LookAt => MixerLayer::BaseIdle,
-            Self::BodyBounce
-            | Self::BodySigh
-            | Self::BodyTurnBoardL
-            | Self::BodyLeanForward => MixerLayer::BodyDynamics,
+            Self::BodyBounce | Self::BodySigh | Self::BodyTurnBoardL | Self::BodyLeanForward => {
+                MixerLayer::BodyDynamics
+            }
             Self::HandOpen | Self::HandPoint | Self::HandCount | Self::HandChin => {
                 MixerLayer::TeachingHands
             }
-            Self::HeadNod
-            | Self::HeadTiltCurious
-            | Self::HeadTiltListen
-            | Self::HeadShake => MixerLayer::MicroAccents,
+            Self::HeadNod | Self::HeadTiltCurious | Self::HeadTiltListen | Self::HeadShake => {
+                MixerLayer::MicroAccents
+            }
         }
     }
 }
