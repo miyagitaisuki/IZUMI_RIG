@@ -7,6 +7,11 @@ pub const SILENCE_THRESHOLD_DBFS: f32 = -45.0;
 /// Minimum continuous silence duration (seconds) to trigger blink/gaze shift.
 pub const SILENCE_PAUSE_SECS: f32 = 0.4;
 
+/// Fast opening rate for asymmetric facial inertia (`Chặng 1`, jaw/eyelid snap open).
+pub const INERTIA_K_OPEN: f32 = 11.5;
+/// Slow closing rate for asymmetric facial inertia (soft-tissue damping on release).
+pub const INERTIA_K_CLOSE: f32 = 7.5;
+
 /// Output parameters computed for one 30 Hz lip-sync frame.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct LipSyncFrame {
@@ -38,6 +43,28 @@ pub fn dynamic_window_samples(sample_rate: u32, channels: u16) -> usize {
     (sr.saturating_mul(ch) / 30).max(1)
 }
 
+/// One asymmetric-inertia step for a facial parameter (`Chặng 1` clean-room dynamics).
+///
+/// `prev` moves toward `target` by `Δv = 1 - exp(-k·Δt)` with `k = 11.5` while
+/// opening and `k = 7.5` while closing, so jaw/eyelid snaps open fast but releases
+/// with soft-tissue damping. The exponential form is frame-rate independent: two
+/// half-`dt` steps land exactly where one full-`dt` step lands.
+///
+/// `opening` should be `target > prev`; a non-positive or non-finite `dt_secs`
+/// leaves `prev` unchanged (fail-closed for the real-time tick).
+pub fn inertia_step(prev: f32, target: f32, dt_secs: f32, opening: bool) -> f32 {
+    if !prev.is_finite() || !target.is_finite() || !dt_secs.is_finite() || dt_secs <= 0.0 {
+        return prev;
+    }
+    let k = if opening {
+        INERTIA_K_OPEN
+    } else {
+        INERTIA_K_CLOSE
+    };
+    let alpha = 1.0 - (-k * dt_secs).exp();
+    prev + (target - prev) * alpha
+}
+
 /// Pure-Rust PCM RMS + dual-band Goertzel spectral analyzer (`EC-07`, `RT-06`).
 #[derive(Debug, Clone)]
 pub struct PcmLipSyncAnalyzer {
@@ -47,6 +74,8 @@ pub struct PcmLipSyncAnalyzer {
     noise_gate_linear: f32,
     vowel: VowelEstimator,
     mono: Vec<f32>,
+    /// Last emitted `mouth_open_y`; voiced frames ease from here (`Chặng 1` inertia).
+    last_open_y: f32,
 }
 
 impl PcmLipSyncAnalyzer {
@@ -60,6 +89,7 @@ impl PcmLipSyncAnalyzer {
             noise_gate_linear,
             vowel: VowelEstimator::new(sample_rate),
             mono: Vec::new(),
+            last_open_y: 0.0,
         }
     }
 
@@ -78,6 +108,7 @@ impl PcmLipSyncAnalyzer {
     /// Resets state on EOF or Barge-In, returning a closed mouth frame (`0.0`).
     pub fn reset_closed(&mut self) -> LipSyncFrame {
         self.silence_accum_secs = 0.0;
+        self.last_open_y = 0.0;
         LipSyncFrame::CLOSED
     }
 
@@ -130,6 +161,9 @@ impl PcmLipSyncAnalyzer {
         if rms < self.noise_gate_linear {
             self.silence_accum_secs =
                 (self.silence_accum_secs + chunk_secs).min(SILENCE_PAUSE_SECS + 1.0);
+            // Silence snaps shut immediately: no inertia lag, so `RT-06` barge-in
+            // still closes the mouth within one tick.
+            self.last_open_y = 0.0;
             return LipSyncFrame {
                 mouth_open_y: 0.0,
                 mouth_form: 0.0,
@@ -157,7 +191,7 @@ impl PcmLipSyncAnalyzer {
 
         // Blend the vowel classification over the legacy two-band estimate by confidence, so a
         // non-vowel signal (confidence ~0) behaves exactly as before.
-        let (viseme, confidence, mouth_form, mouth_open_y) = match self.vowel.estimate(&self.mono) {
+        let (viseme, confidence, mouth_form, mouth_target) = match self.vowel.estimate(&self.mono) {
             Some(est) if est.confidence > 0.0 => {
                 let c = est.confidence;
                 let (mut form, mut open) = (0.0_f32, 0.0_f32);
@@ -174,6 +208,19 @@ impl PcmLipSyncAnalyzer {
             }
             _ => (Viseme::Sil, 0.0, mouth_form, normalized),
         };
+
+        // `Chặng 1` asymmetric inertia: ease the voiced target from the last emitted
+        // value (fast open, damped close). A voiced onset from silence snaps
+        // immediately — lip-sync must not lag the first audible tick (`EC-07`
+        // first-frame responsiveness) — and silence never reaches this path, so
+        // the noise-gate close stays immediate (`RT-06` barge-in).
+        let mouth_open_y = if self.last_open_y <= 0.0 {
+            mouth_target
+        } else {
+            let opening = mouth_target > self.last_open_y;
+            inertia_step(self.last_open_y, mouth_target, chunk_secs, opening)
+        };
+        self.last_open_y = mouth_open_y;
 
         LipSyncFrame {
             mouth_open_y,
@@ -332,5 +379,50 @@ mod tests {
         let tone = sine_wave(380.0, sr, 0.1, 0.15);
         let f = an.analyze_interleaved(&tone[..win]);
         assert!(f.viseme_confidence < 0.5 && f.mouth_form < -0.3);
+    }
+
+    #[test]
+    fn inertia_opens_fast_closes_slow_and_ignores_bad_dt() {
+        let dt = 1.0 / 30.0;
+        let opened = inertia_step(0.0, 1.0, dt, true);
+        let closed = inertia_step(1.0, 0.0, dt, false);
+        // Each branch must apply its own rate constant (exact `exp` form is pinned
+        // down separately by `inertia_is_frame_rate_independent`).
+        let expected_open = 1.0 - (-INERTIA_K_OPEN * dt).exp();
+        let expected_close = (-INERTIA_K_CLOSE * dt).exp();
+        assert!((opened - expected_open).abs() < 1e-6);
+        assert!((closed - expected_close).abs() < 1e-6);
+        assert!(opened > 1.0 - closed, "opening must outrun closing");
+        // Fail-closed: bad dt leaves the value untouched (real-time tick safety).
+        assert_eq!(inertia_step(0.4, 1.0, 0.0, true), 0.4);
+        assert_eq!(inertia_step(0.4, 1.0, -0.1, true), 0.4);
+        assert_eq!(inertia_step(0.4, 1.0, f32::NAN, true), 0.4);
+    }
+
+    #[test]
+    fn inertia_is_frame_rate_independent() {
+        // Two 60 Hz half-steps must land where one 30 Hz full step lands.
+        let full = inertia_step(0.2, 0.9, 1.0 / 30.0, true);
+        let half = inertia_step(0.2, 0.9, 1.0 / 60.0, true);
+        let two_halves = inertia_step(half, 0.9, 1.0 / 60.0, true);
+        assert!((full - two_halves).abs() < 1e-5, "{full} vs {two_halves}");
+    }
+
+    #[test]
+    fn voiced_frames_ease_monotonically_but_silence_snaps_shut() {
+        let sr = 24_000;
+        let mut an = PcmLipSyncAnalyzer::new(sr, 1);
+        let win = an.window_sample_count();
+        let loud = sine_wave(1900.0, sr, 0.1, 0.15);
+        // Identical input twice: exponential approach must rise monotonically.
+        let f1 = an.analyze_interleaved(&loud[..win]);
+        let f2 = an.analyze_interleaved(&loud[..win]);
+        assert!(f1.mouth_open_y > 0.0, "first voiced frame opens");
+        assert!(f2.mouth_open_y >= f1.mouth_open_y, "converges upward");
+        // Silence still snaps shut immediately (RT-06 barge-in safety, no inertia lag).
+        let quiet = vec![0.004_f32; win];
+        let s = an.analyze_interleaved(&quiet);
+        assert!(s.mouth_open_y.abs() < f32::EPSILON);
+        assert_eq!(s.viseme, Viseme::Sil);
     }
 }
