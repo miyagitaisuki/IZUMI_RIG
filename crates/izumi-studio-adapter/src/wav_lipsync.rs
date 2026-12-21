@@ -264,9 +264,9 @@ pub fn filter_coarticulation(frames: &mut [LipSyncFrame], fps: u32) {
         return;
     }
     // Iterate to a fixpoint: absorbing one transient can expose another (an onset
-    // blip leaning on a glide that itself merges). Every effective pass strictly
-    // reduces the run count, so this always terminates.
-    loop {
+    // blip leaning on a glide that itself merges). Bounded by `frames.len()` as a
+    // fail-closed termination guard.
+    for _ in 0..=frames.len() {
         let sil = swallow_short_silence(frames, fps);
         let glide = merge_short_glides(frames, fps);
         if !(sil || glide) {
@@ -324,12 +324,21 @@ fn merge_short_glides(frames: &mut [LipSyncFrame], fps: u32) -> bool {
         if len as f32 / fps as f32 >= COARTICULATION_MAX_GLIDE_SECS {
             continue;
         }
-        let left = if k > 0 { Some(runs[k - 1]) } else { None };
-        let right = runs.get(k + 1).copied();
-        // Voiced neighbours only; strictly longer wins so ties keep the left one.
+        let left = if k > 0 {
+            Some((true, runs[k - 1]))
+        } else {
+            None
+        };
+        let right = runs.get(k + 1).copied().map(|r| (false, r));
+        // Voiced neighbours only: a short run only merges into a strictly longer neighbour,
+        // or into an equal-length LEFT neighbour (asymmetric tie-break prevents adjacent
+        // equal-length short runs `[A, B]` from swapping into `[B, A]` indefinitely).
         let mut best: Option<(Viseme, usize)> = None;
-        for (nv, _, nlen) in left.into_iter().chain(right) {
+        for (is_left, (nv, _, nlen)) in left.into_iter().chain(right) {
             if nv == Viseme::Sil {
+                continue;
+            }
+            if nlen < len || (nlen == len && !is_left) {
                 continue;
             }
             match best {
@@ -653,5 +662,18 @@ mod tests {
         let mut untouched: Vec<LipSyncFrame> = labels.iter().map(|v| frame(*v, 0.4, 0.2)).collect();
         filter_coarticulation(&mut untouched, 0);
         assert_eq!(labels_of(&untouched), labels);
+    }
+
+    #[test]
+    fn coarticulation_adjacent_short_glides_terminate_without_oscillation() {
+        // Two adjacent 1-frame voiced runs between silences previously oscillated
+        // `[A, B] -> [B, A] -> [A, B]` forever. Asymmetric tie-break merges right into left.
+        let labels = [Viseme::Sil, Viseme::A, Viseme::E, Viseme::Sil];
+        let mut frames: Vec<LipSyncFrame> = labels.iter().map(|v| frame(*v, 0.5, 0.2)).collect();
+        filter_coarticulation(&mut frames, 30);
+        assert_eq!(
+            labels_of(&frames),
+            vec![Viseme::Sil, Viseme::A, Viseme::A, Viseme::Sil]
+        );
     }
 }

@@ -10,6 +10,7 @@ pub mod error;
 pub mod expression;
 pub mod lipsync;
 pub mod mixer;
+pub mod physics;
 pub mod pose;
 pub mod viseme;
 pub mod vowel;
