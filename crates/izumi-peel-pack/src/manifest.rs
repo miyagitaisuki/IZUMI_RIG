@@ -96,6 +96,85 @@ pub fn validate_raw_manifest_json(raw: &str) -> Result<(), PackError> {
     Ok(())
 }
 
+/// Report produced when a lower garment/underlayer reaches up past the safe chest line
+/// beneath an upper garment (`catchlight-auto-rig` commit `7751ea7` collar-fold prevention).
+#[derive(Debug, Clone, PartialEq)]
+pub struct TorsoOverlapReport {
+    /// Safe waist row (`upper.y1`) to avoid compressing the torso and folding the collar.
+    pub safe_waist_y: f64,
+    /// Upper chest guide row (`shoulder_y + face_height * 0.5`) to keep jaw interpolation steady.
+    pub chest_guide_y: f64,
+    /// Original lower-layer top edge that would have inverted the torso mesh.
+    pub lower_top_y: f64,
+}
+
+/// Checks whether a lower garment/body layer (`bottomwear`, `pelvis`, `skirt`, `lower`) extends
+/// upward past the chest guide beneath an upper garment (`topwear`, `torso`, `jacket`, `shirt`),
+/// following `hyperlogue/catchlight` commit `7751ea7`.
+///
+/// Returns `Some(TorsoOverlapReport)` when overlap risk is detected; `None` otherwise.
+#[must_use]
+pub fn check_overlapping_garments(manifest: &LayoutManifest) -> Option<TorsoOverlapReport> {
+    let matches_any = |name: &str, keys: &[&str]| {
+        let lower = name.to_ascii_lowercase();
+        keys.iter().any(|k| lower.contains(k))
+    };
+
+    let face_box = manifest
+        .layers
+        .iter()
+        .filter(|l| matches_any(&l.name, &["face", "head"]))
+        .map(|l| l.rect)
+        .reduce(union_rect)?;
+    let upper_box = manifest
+        .layers
+        .iter()
+        .filter(|l| matches_any(&l.name, &["topwear", "torso", "jacket", "shirt", "body"]))
+        .map(|l| l.rect)
+        .reduce(union_rect)?;
+    let lower_box = manifest
+        .layers
+        .iter()
+        .filter(|l| {
+            matches_any(
+                &l.name,
+                &["bottomwear", "pelvis", "skirt", "pants", "lower"],
+            )
+        })
+        .map(|l| l.rect)
+        .reduce(union_rect)?;
+
+    let shoulder_y = upper_box.top;
+    let upper_bottom = upper_box.top + upper_box.height;
+    let lower_top = lower_box.top;
+    let lower_bottom = lower_box.top + lower_box.height;
+    let face_height = face_box.height.max(0.0);
+    let chest_guide_y = shoulder_y + face_height * 0.5;
+
+    if lower_top < chest_guide_y && upper_bottom < lower_bottom {
+        Some(TorsoOverlapReport {
+            safe_waist_y: upper_bottom.max(chest_guide_y),
+            chest_guide_y,
+            lower_top_y: lower_top,
+        })
+    } else {
+        None
+    }
+}
+
+fn union_rect(a: Rect, b: Rect) -> Rect {
+    let left = a.left.min(b.left);
+    let top = a.top.min(b.top);
+    let right = (a.left + a.width).max(b.left + b.width);
+    let bottom = (a.top + a.height).max(b.top + b.height);
+    Rect {
+        left,
+        top,
+        width: (right - left).max(0.0),
+        height: (bottom - top).max(0.0),
+    }
+}
+
 /// Validates manifest structure, ASCII paths, PNG dimensions, and painter's order (RT-03).
 pub fn validate_manifest_and_assets(
     manifest: &LayoutManifest,
@@ -301,5 +380,65 @@ mod tests {
             assert!(layer["image"]["width"].is_u64(), "image.width: {layer}");
             assert!(layer["image"]["height"].is_u64(), "image.height: {layer}");
         }
+    }
+
+    #[test]
+    fn catchlight_7751ea7_detects_overlapping_lower_garment_reaching_collar() {
+        let mut face = sample_layer("face", Some("head"), "parts/face.png");
+        face.rect = Rect {
+            left: 90.0,
+            top: 40.0,
+            width: 120.0,
+            height: 120.0,
+        };
+        let mut torso = sample_layer("torso", Some("body"), "parts/torso.png");
+        torso.rect = Rect {
+            left: 10.0,
+            top: 180.0,
+            width: 280.0,
+            height: 200.0,
+        };
+        let mut pelvis = sample_layer("pelvis", Some("body"), "parts/pelvis.png");
+        pelvis.rect = Rect {
+            left: 40.0,
+            top: 188.0,
+            width: 220.0,
+            height: 400.0,
+        };
+        let overlapping = LayoutManifest {
+            format: "psd2live-layout".to_owned(),
+            version: 1,
+            name: "overlap_case".to_owned(),
+            canvas: Canvas {
+                width: 300,
+                height: 600,
+            },
+            groups: vec![],
+            layers: vec![face.clone(), torso.clone(), pelvis],
+        };
+        let report = check_overlapping_garments(&overlapping).expect("overlap detected");
+        assert!((report.safe_waist_y - 380.0).abs() < f64::EPSILON);
+        assert!((report.chest_guide_y - 240.0).abs() < f64::EPSILON);
+        assert!((report.lower_top_y - 188.0).abs() < f64::EPSILON);
+
+        let mut normal_pelvis = sample_layer("pelvis", Some("body"), "parts/pelvis.png");
+        normal_pelvis.rect = Rect {
+            left: 40.0,
+            top: 375.0,
+            width: 220.0,
+            height: 213.0,
+        };
+        let normal = LayoutManifest {
+            format: "psd2live-layout".to_owned(),
+            version: 1,
+            name: "normal_case".to_owned(),
+            canvas: Canvas {
+                width: 300,
+                height: 600,
+            },
+            groups: vec![],
+            layers: vec![face, torso, normal_pelvis],
+        };
+        assert!(check_overlapping_garments(&normal).is_none());
     }
 }

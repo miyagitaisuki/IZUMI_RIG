@@ -6,8 +6,20 @@
 
 use izumi_avatar_core::error::AvatarError;
 use izumi_avatar_core::lipsync::{LipSyncFrame, PcmLipSyncAnalyzer};
+use izumi_avatar_core::neural_lipsync::NeuralLipSyncAnalyzer;
 use izumi_avatar_core::viseme::Viseme;
 use izumi_avatar_core::vowel::VowelProfile;
+
+/// Offline WAV lip-sync estimator backend (`REQ-04`).
+///
+/// [`Self::Lpc`] remains the default so existing callers and golden behavior stay unchanged;
+/// [`Self::Neural`] runs the embedded 27 KB Catchlight MLP (`shapes.bin`) for A/B comparison.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
+pub enum LipSyncBackend {
+    #[default]
+    Lpc,
+    Neural,
+}
 
 fn err(msg: impl Into<String>) -> AvatarError {
     AvatarError::Backend(msg.into())
@@ -175,6 +187,42 @@ pub fn lipsync_frames_from_wav_with_profile(
         fps,
         PcmLipSyncAnalyzer::with_profile(audio.sample_rate, audio.channels, profile),
     )
+}
+
+/// [`lipsync_frames_from_wav`] selecting between the default [`LipSyncBackend::Lpc`]
+/// estimator and the embedded [`LipSyncBackend::Neural`] estimator.
+pub fn lipsync_frames_from_wav_with_backend(
+    audio: &WavAudio,
+    fps: u32,
+    backend: LipSyncBackend,
+) -> Result<Vec<LipSyncFrame>, AvatarError> {
+    match backend {
+        LipSyncBackend::Lpc => lipsync_frames_from_wav(audio, fps),
+        LipSyncBackend::Neural => neural_frames(audio, fps),
+    }
+}
+
+fn neural_frames(audio: &WavAudio, fps: u32) -> Result<Vec<LipSyncFrame>, AvatarError> {
+    if fps == 0 {
+        return Err(err("fps must be > 0"));
+    }
+    let mut analyzer = NeuralLipSyncAnalyzer::new(audio.sample_rate, audio.channels)?;
+    let ch = usize::from(audio.channels);
+    let total_frames = audio.samples.len() / ch;
+    let frame_count =
+        (total_frames as u64 * u64::from(fps)).div_ceil(u64::from(audio.sample_rate)) as usize;
+    let mut out = Vec::with_capacity(frame_count);
+    for i in 0..frame_count {
+        let start = (i as u64 * u64::from(audio.sample_rate) / u64::from(fps)) as usize;
+        let end = ((i as u64 + 1) * u64::from(audio.sample_rate) / u64::from(fps)) as usize;
+        let end = end.min(total_frames);
+        out.push(if start >= end {
+            LipSyncFrame::CLOSED
+        } else {
+            analyzer.analyze_interleaved(&audio.samples[start * ch..end * ch])
+        });
+    }
+    Ok(out)
 }
 
 fn frames(
@@ -675,5 +723,35 @@ mod tests {
             labels_of(&frames),
             vec![Viseme::Sil, Viseme::A, Viseme::A, Viseme::Sil]
         );
+    }
+
+    #[test]
+    fn backend_switch_preserves_lpc_default_and_handles_neural_edge_cases() {
+        let sr = 24_000_u32;
+        let mut samples = vec![0.0_f32; sr as usize / 2]; // 0.5 s silence
+                                                          // 0.5 s vowel-like voiced tone mixture (F1 ~ 700 Hz, F2 ~ 1200 Hz)
+        for i in 0..(sr as usize / 2) {
+            let t = i as f32 / sr as f32;
+            let s = 0.25 * (std::f32::consts::TAU * 700.0 * t).sin()
+                + 0.15 * (std::f32::consts::TAU * 1200.0 * t).sin();
+            samples.push(s);
+        }
+        let audio = WavAudio::new(sr, 1, samples).expect("valid wav");
+
+        let lpc_default = lipsync_frames_from_wav(&audio, 30).expect("lpc default");
+        let lpc_enum =
+            lipsync_frames_from_wav_with_backend(&audio, 30, LipSyncBackend::Lpc).expect("lpc");
+        assert_eq!(lpc_default, lpc_enum);
+
+        let neural = lipsync_frames_from_wav_with_backend(&audio, 30, LipSyncBackend::Neural)
+            .expect("neural");
+        assert_eq!(neural.len(), lpc_default.len());
+        assert!(neural[..10].iter().all(|f| f.viseme == Viseme::Sil));
+        assert!(neural[15..].iter().any(|f| f.viseme != Viseme::Sil));
+
+        // Sample-rate guard fails closed instead of misreading bands.
+        let low_sr = WavAudio::new(4_000, 1, vec![0.1_f32; 400]).expect("valid 4k wav");
+        assert!(lipsync_frames_from_wav_with_backend(&low_sr, 30, LipSyncBackend::Neural).is_err());
+        assert!(lipsync_frames_from_wav_with_backend(&audio, 0, LipSyncBackend::Neural).is_err());
     }
 }
